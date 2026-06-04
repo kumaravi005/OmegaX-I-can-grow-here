@@ -317,10 +317,10 @@ export default function Home() {
             <div className="text-center mb-16 sm:mb-24">
               <h2 className="text-3xl sm:text-4xl md:text-5xl lg:text-6xl font-extrabold mb-6 tracking-tight">
                 Talent exists everywhere.<br />
-                <span className="text-zinc-500">Guidance doesn't.</span>
+                <span className="text-zinc-500">Guidance doesn&apos;t.</span>
               </h2>
               <p className="text-base sm:text-lg md:text-xl text-zinc-400 max-w-3xl mx-auto leading-relaxed">
-                The gap between urban and small-town students isn't intelligence. It's exposure, mentorship, and structured guidance.
+                The gap between urban and small-town students isn&apos;t intelligence. It&apos;s exposure, mentorship, and structured guidance.
               </p>
             </div>
 
@@ -539,7 +539,7 @@ export default function Home() {
                         let fillColor = "rgb(39, 39, 42)"; // zinc-800
                         let strokeColor = "rgb(113, 113, 122)"; // zinc-500
                         let radius = 4;
-                        let textOffset = 6;
+                        const textOffset = 6;
 
                         if (isStudentActive) {
                           fillColor = timelineWeeks[activeWeek].color;
