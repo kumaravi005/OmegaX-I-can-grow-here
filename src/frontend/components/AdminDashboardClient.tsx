@@ -20,6 +20,7 @@ import {
   type CreateUserPrefill,
 } from "@/frontend/components/AdminCreateUserForm";
 import { Toast } from "@/frontend/components/Toast";
+import { getDaysUntil } from "@/backend/lib/time";
 import {
   MOCK_MENTORS,
   MOCK_MESSAGES,
@@ -63,6 +64,7 @@ export interface AdminSubscriptionItem {
 }
 
 interface AdminDashboardClientProps {
+  currentUserId?: string;
   initialStudents?: StudentSummary[];
   initialMentors?: MentorSummary[];
   initialLeads?: AdminLeadItem[];
@@ -108,6 +110,7 @@ const PREVIEW_LEADS: AdminLeadItem[] = [
 ];
 
 export function AdminDashboardClient({
+  currentUserId,
   initialStudents,
   initialMentors,
   initialLeads,
@@ -120,9 +123,12 @@ export function AdminDashboardClient({
   const [students, setStudents] = useState<StudentSummary[]>(
     previewMode ? MOCK_STUDENTS : (initialStudents ?? [])
   );
-  const [mentors] = useState<MentorSummary[]>(
+  const [mentors, setMentors] = useState<MentorSummary[]>(
     previewMode ? MOCK_MENTORS : (initialMentors ?? [])
   );
+  const [auditSearch, setAuditSearch] = useState("");
+  const [visibleAuditCount, setVisibleAuditCount] = useState(20);
+  const [showAllAssign, setShowAllAssign] = useState(false);
   const [leads, setLeads] = useState<AdminLeadItem[]>(
     previewMode ? PREVIEW_LEADS : (initialLeads ?? [])
   );
@@ -252,6 +258,56 @@ export function AdminDashboardClient({
     }
   }
 
+  async function handleSubscriptionStatusChange(
+    subId: string,
+    status: AdminSubscriptionItem["status"]
+  ) {
+    if (!previewMode) {
+      const res = await fetch("/api/admin/subscriptions", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: subId, status }),
+      });
+      if (!res.ok) {
+        setToast("Could not update subscription status.");
+        return;
+      }
+    }
+    setSubscriptions((prev) =>
+      prev.map((sub) => (sub.id === subId ? { ...sub, status } : sub))
+    );
+    setToast(`Subscription marked as ${status}.`);
+  }
+
+  async function handleToggleUserActive(
+    userId: string,
+    role: "student" | "mentor",
+    currentActive: boolean
+  ) {
+    const nextActive = !currentActive;
+    if (!previewMode) {
+      const res = await fetch(`/api/admin/users/${userId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ isActive: nextActive }),
+      });
+      if (!res.ok) {
+        setToast("Could not update user status.");
+        return;
+      }
+    }
+    if (role === "student") {
+      setStudents((prev) =>
+        prev.map((s) => ((s.userId ?? s.id) === userId ? { ...s, isActive: nextActive } : s))
+      );
+    } else {
+      setMentors((prev) =>
+        prev.map((m) => ((m.userId ?? m.id) === userId ? { ...m, isActive: nextActive } : m))
+      );
+    }
+    setToast(nextActive ? "Account reactivated." : "Account deactivated.");
+  }
+
   async function handleAssignMentor(studentId: string) {
     const mentorId = selectedMentorByStudent[studentId] || mentors[0]?.id;
     if (!mentorId) return;
@@ -350,6 +406,7 @@ export function AdminDashboardClient({
       navItems={navItems}
       activeTab={activeTab}
       onTabChange={setActiveTab}
+      currentUserId={currentUserId}
       previewMode={previewMode}
     >
       {activeTab === "overview" && (
@@ -581,25 +638,48 @@ export function AdminDashboardClient({
               <p className="text-sm text-zinc-400">No subscriptions recorded yet.</p>
             ) : (
               <div className="divide-y divide-white/5">
-                {subscriptions.map((sub) => (
-                  <div
-                    key={sub.id}
-                    className="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-sm"
-                  >
-                    <div>
-                      <p className="font-bold text-white">
-                        {sub.studentName} — {sub.planName}
-                      </p>
-                      <p className="text-xs text-zinc-400">
-                        ₹{sub.amountInr} • {sub.startDate} to {sub.endDate}
-                        {sub.upiRef ? ` • Ref: ${sub.upiRef}` : ""}
-                      </p>
+                {subscriptions.map((sub) => {
+                  const daysLeft = getDaysUntil(sub.endDate);
+                  const expiringSoon = sub.status === "active" && daysLeft <= 7;
+                  return (
+                    <div
+                      key={sub.id}
+                      className="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-sm"
+                    >
+                      <div>
+                        <p className="font-bold text-white flex flex-wrap items-center gap-2">
+                          <span>
+                            {sub.studentName} — {sub.planName}
+                          </span>
+                          {expiringSoon && (
+                            <span className="rounded-full bg-[#F8DE22]/20 text-[#F8DE22] px-2 py-0.5 text-[10px] font-bold">
+                              Expiring soon
+                            </span>
+                          )}
+                        </p>
+                        <p className="text-xs text-zinc-400">
+                          ₹{sub.amountInr} • {sub.startDate} to {sub.endDate}
+                          {sub.upiRef ? ` • Ref: ${sub.upiRef}` : ""}
+                        </p>
+                      </div>
+                      <select
+                        value={sub.status}
+                        onChange={(e) =>
+                          handleSubscriptionStatusChange(
+                            sub.id,
+                            e.target.value as AdminSubscriptionItem["status"]
+                          )
+                        }
+                        className="w-fit rounded-lg bg-zinc-950 border border-white/15 px-2.5 py-1 text-xs font-bold uppercase text-zinc-200"
+                      >
+                        <option value="trial">Trial</option>
+                        <option value="active">Active</option>
+                        <option value="expired">Expired</option>
+                        <option value="cancelled">Cancelled</option>
+                      </select>
                     </div>
-                    <span className="w-fit rounded-full bg-emerald-500/15 border border-emerald-500/30 px-2.5 py-0.5 text-[11px] font-bold uppercase text-emerald-300">
-                      {sub.status}
-                    </span>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             )}
           </div>
@@ -758,42 +838,65 @@ export function AdminDashboardClient({
                     <th className="py-3 pr-4">Mobile</th>
                     <th className="py-3 pr-4">Class / City</th>
                     <th className="py-3 pr-4">Level</th>
-                    <th className="py-3">Password</th>
+                    <th className="py-3 pr-4">Status</th>
+                    <th className="py-3">Actions</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {filteredStudents.map((student) => (
-                    <tr key={student.id} className="border-b border-white/5 text-zinc-300">
-                      <td className="py-3.5 pr-4 font-bold text-white">{student.fullName}</td>
-                      <td className="py-3.5 pr-4 font-mono text-xs">+91 {student.mobile}</td>
-                      <td className="py-3.5 pr-4 text-xs">
-                        Class {student.classLevel} • {student.city || "India"}
-                      </td>
-                      <td className="py-3.5 pr-4">
-                        <span className="rounded-full bg-[#F8DE22]/15 text-[#F8DE22] px-2.5 py-0.5 text-[11px] font-bold">
-                          {student.growthLevel}
-                        </span>
-                      </td>
-                      <td className="py-3.5">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setResetTarget({
-                              userId: student.userId ?? student.id,
-                              name: student.fullName,
-                              mobile: student.mobile,
-                            });
-                            setResetMessage(null);
-                            setNewPassword("");
-                          }}
-                          className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-white/5 px-3 py-1.5 text-xs font-semibold text-zinc-200 hover:bg-white/10 cursor-pointer"
-                        >
-                          <KeyRound className="h-3.5 w-3.5 text-[#F45B26]" />
-                          Reset
-                        </button>
-                      </td>
-                    </tr>
-                  ))}
+                  {filteredStudents.map((student) => {
+                    const active = student.isActive !== false;
+                    return (
+                      <tr key={student.id} className="border-b border-white/5 text-zinc-300">
+                        <td className="py-3.5 pr-4 font-bold text-white">{student.fullName}</td>
+                        <td className="py-3.5 pr-4 font-mono text-xs">+91 {student.mobile}</td>
+                        <td className="py-3.5 pr-4 text-xs">
+                          Class {student.classLevel} • {student.city || "India"}
+                        </td>
+                        <td className="py-3.5 pr-4">
+                          <span className="rounded-full bg-[#F8DE22]/15 text-[#F8DE22] px-2.5 py-0.5 text-[11px] font-bold">
+                            {student.growthLevel}
+                          </span>
+                        </td>
+                        <td className="py-3.5 pr-4">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              handleToggleUserActive(
+                                student.userId ?? student.id,
+                                "student",
+                                active
+                              )
+                            }
+                            className={`rounded-full border px-2.5 py-0.5 text-[11px] font-bold cursor-pointer ${
+                              active
+                                ? "bg-emerald-500/15 border-emerald-500/30 text-emerald-300"
+                                : "bg-[#D12052]/15 border-[#D12052]/30 text-rose-300"
+                            }`}
+                          >
+                            {active ? "Active" : "Paused"}
+                          </button>
+                        </td>
+                        <td className="py-3.5">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setResetTarget({
+                                userId: student.userId ?? student.id,
+                                name: student.fullName,
+                                mobile: student.mobile,
+                              });
+                              setResetMessage(null);
+                              setNewPassword("");
+                            }}
+                            className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-white/5 px-3 py-1.5 text-xs font-semibold text-zinc-200 hover:bg-white/10 cursor-pointer"
+                          >
+                            <KeyRound className="h-3.5 w-3.5 text-[#F45B26]" />
+                            Reset
+                          </button>
+                        </td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             ) : (
@@ -841,10 +944,19 @@ export function AdminDashboardClient({
 
       {activeTab === "assign" && (
         <div className="space-y-4">
-          <h2 className="text-lg font-extrabold text-white">
-            Unassigned Discovery Week Students
-          </h2>
-          {unassignedStudents.length === 0 ? (
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-lg font-extrabold text-white">
+              {showAllAssign ? "Assign / Reassign Primary Mentor" : "Unassigned Discovery Week Students"}
+            </h2>
+            <button
+              type="button"
+              onClick={() => setShowAllAssign((prev) => !prev)}
+              className="rounded-full border border-white/15 bg-white/5 px-3.5 py-1.5 text-xs font-bold text-zinc-200 hover:bg-white/10 cursor-pointer"
+            >
+              {showAllAssign ? "Show Unassigned Only" : "Show All (Reassign)"}
+            </button>
+          </div>
+          {(showAllAssign ? students : unassignedStudents).length === 0 ? (
             <div className="glass-panel rounded-2xl p-8 text-center text-sm text-zinc-400">
               All students are currently assigned to a mentor!
             </div>
@@ -854,7 +966,7 @@ export function AdminDashboardClient({
             </div>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {unassignedStudents.map((student) => (
+              {(showAllAssign ? students : unassignedStudents).map((student) => (
                 <div
                   key={student.id}
                   className="glass-panel rounded-2xl p-6 border border-white/10 space-y-4"
@@ -869,7 +981,12 @@ export function AdminDashboardClient({
                   </div>
                   <div className="flex flex-col sm:flex-row gap-3">
                     <select
-                      value={selectedMentorByStudent[student.id] ?? mentors[0]?.id ?? ""}
+                      value={
+                        selectedMentorByStudent[student.id] ??
+                        student.assignedMentorId ??
+                        mentors[0]?.id ??
+                        ""
+                      }
                       onChange={(e) =>
                         setSelectedMentorByStudent((prev) => ({
                           ...prev,
@@ -889,7 +1006,7 @@ export function AdminDashboardClient({
                       onClick={() => handleAssignMentor(student.id)}
                       className="rounded-xl bg-[linear-gradient(135deg,#F45B26_0%,#D12052_100%)] px-5 py-2.5 text-sm font-bold text-white cursor-pointer"
                     >
-                      Assign
+                      {student.assignedMentorId ? "Reassign" : "Assign"}
                     </button>
                   </div>
                 </div>
@@ -899,35 +1016,71 @@ export function AdminDashboardClient({
         </div>
       )}
 
-      {activeTab === "audit" && (
-        <div className="glass-panel rounded-3xl p-6 border border-white/10 space-y-4">
-          <h2 className="text-lg font-extrabold text-white">
-            Chat Audit Log (Read-Only)
-          </h2>
-          {auditMessages.length === 0 ? (
-            <p className="text-sm text-zinc-400">No messages exchanged yet.</p>
-          ) : (
-            <div className="space-y-3">
-              {auditMessages.map((msg) => (
-                <div
-                  key={msg.id}
-                  className="rounded-xl bg-white/[0.03] border border-white/5 px-4 py-3 text-sm"
-                >
-                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-zinc-500 mb-1">
-                    <span>
-                      <strong className="text-zinc-200">{msg.senderName}</strong>{" "}
-                      <span className="capitalize">({msg.senderRole})</span> →{" "}
-                      <strong className="text-zinc-300">{msg.partnerName}</strong>
-                    </span>
-                    <span>{msg.timeLabel}</span>
-                  </div>
-                  <p className="text-zinc-200">{msg.content}</p>
-                </div>
-              ))}
+      {activeTab === "audit" && (() => {
+        const filteredAudit = auditMessages.filter((m) => {
+          const q = auditSearch.trim().toLowerCase();
+          if (!q) return true;
+          return (
+            m.senderName.toLowerCase().includes(q) ||
+            m.partnerName.toLowerCase().includes(q) ||
+            m.content.toLowerCase().includes(q)
+          );
+        });
+        const shownAudit = filteredAudit.slice(0, visibleAuditCount);
+        return (
+          <div className="glass-panel rounded-3xl p-6 border border-white/10 space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <h2 className="text-lg font-extrabold text-white">
+                Chat Audit Log (Read-Only)
+              </h2>
+              <div className="relative w-full sm:w-64">
+                <Search className="h-4 w-4 text-zinc-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                <input
+                  type="text"
+                  placeholder="Filter by name or message..."
+                  value={auditSearch}
+                  onChange={(e) => {
+                    setAuditSearch(e.target.value);
+                    setVisibleAuditCount(20);
+                  }}
+                  className="w-full rounded-xl bg-zinc-950/90 border border-white/10 pl-10 pr-4 py-2 text-sm text-white placeholder:text-zinc-600 focus:outline-none focus:border-[#D12052]"
+                />
+              </div>
             </div>
-          )}
-        </div>
-      )}
+            {shownAudit.length === 0 ? (
+              <p className="text-sm text-zinc-400">No matching messages found.</p>
+            ) : (
+              <div className="space-y-3">
+                {shownAudit.map((msg) => (
+                  <div
+                    key={msg.id}
+                    className="rounded-xl bg-white/[0.03] border border-white/5 px-4 py-3 text-sm"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-zinc-500 mb-1">
+                      <span>
+                        <strong className="text-zinc-200">{msg.senderName}</strong>{" "}
+                        <span className="capitalize">({msg.senderRole})</span> →{" "}
+                        <strong className="text-zinc-300">{msg.partnerName}</strong>
+                      </span>
+                      <span>{msg.timeLabel}</span>
+                    </div>
+                    <p className="text-zinc-200">{msg.content}</p>
+                  </div>
+                ))}
+                {filteredAudit.length > visibleAuditCount && (
+                  <button
+                    type="button"
+                    onClick={() => setVisibleAuditCount((c) => c + 20)}
+                    className="w-full rounded-xl border border-white/10 bg-white/5 py-2.5 text-xs font-bold text-zinc-200 hover:bg-white/10 cursor-pointer"
+                  >
+                    Load More ({filteredAudit.length - visibleAuditCount} remaining)
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
+        );
+      })()}
 
       {/* Reset Password Modal (bottom-sheet on mobile) */}
       {resetTarget && (

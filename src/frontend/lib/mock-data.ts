@@ -21,6 +21,7 @@ export interface StudentSummary {
   streakDays: number;
   lastActive: string;
   assignedMentorId: string | null;
+  isActive?: boolean;
 }
 
 export interface MentorSummary {
@@ -31,6 +32,7 @@ export interface MentorSummary {
   expertise: string[];
   bio: string;
   studentCount: number;
+  isActive?: boolean;
 }
 
 export interface TaskItem {
@@ -50,6 +52,9 @@ export interface TaskItem {
   studentId: string;
   studentName: string;
   slaHoursRemaining?: number;
+  extensionStatus?: "none" | "pending" | "approved" | "rejected";
+  extensionReason?: string;
+  hasAttachment?: boolean;
 }
 
 export interface SessionItem {
@@ -72,6 +77,7 @@ export interface ChatMessage {
   partnerName: string;
   content: string;
   timeLabel: string;
+  isRead?: boolean;
 }
 
 export interface AchievementItem {

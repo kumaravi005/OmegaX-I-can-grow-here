@@ -4,6 +4,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import type { LucideIcon } from "lucide-react";
 import { Bell, LogOut, Sparkles } from "lucide-react";
+import { createClient } from "@/backend/supabase/client";
 import { SignOutButton } from "@/frontend/components/SignOutButton";
 
 export interface NavItem {
@@ -21,8 +22,17 @@ interface DashboardShellProps {
   navItems: NavItem[];
   activeTab: string;
   onTabChange: (id: string) => void;
+  currentUserId?: string;
   previewMode?: boolean;
   children: ReactNode;
+}
+
+interface ShellNotification {
+  id: string;
+  title: string;
+  desc: string;
+  read: boolean;
+  time: string;
 }
 
 export function DashboardShell({
@@ -33,16 +43,114 @@ export function DashboardShell({
   navItems,
   activeTab,
   onTabChange,
+  currentUserId,
   previewMode = false,
   children,
 }: DashboardShellProps) {
   const [notifOpen, setNotifOpen] = useState(false);
-  const [notifications, setNotifications] = useState([
-    { id: "n-1", title: "Welcome to OmegaX", desc: "Your dashboard is ready to use.", read: false, time: "Just now" },
-    { id: "n-2", title: "Weekly Cycle Active", desc: "Week 2: 1-on-1 check-in is live.", read: false, time: "2h ago" },
-  ]);
+  const [notifications, setNotifications] = useState<ShellNotification[]>(
+    previewMode
+      ? [
+          {
+            id: "n-1",
+            title: "Welcome to OmegaX",
+            desc: "Your dashboard is ready to use.",
+            read: false,
+            time: "Just now",
+          },
+          {
+            id: "n-2",
+            title: "Weekly Cycle Active",
+            desc: "Week 2: 1-on-1 check-in is live.",
+            read: false,
+            time: "2h ago",
+          },
+        ]
+      : []
+  );
+
+  useEffect(() => {
+    if (previewMode || !currentUserId) return;
+    let active = true;
+
+    void fetch("/api/notifications")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (!active || !data?.notifications) return;
+        setNotifications(
+          (
+            data.notifications as {
+              id: string;
+              title: string;
+              message: string;
+              is_read: boolean;
+              created_at: string;
+            }[]
+          ).map((n) => ({
+            id: n.id,
+            title: n.title,
+            desc: n.message,
+            read: n.is_read,
+            time: new Date(n.created_at).toLocaleDateString(),
+          }))
+        );
+      })
+      .catch(() => {});
+
+    const supabase = createClient();
+    const channel = supabase
+      .channel(`notifications-${currentUserId}`)
+      .on(
+        "postgres_changes",
+        {
+          event: "INSERT",
+          schema: "public",
+          table: "notifications",
+          filter: `user_id=eq.${currentUserId}`,
+        },
+        (payload) => {
+          const row = payload.new as {
+            id: string;
+            title: string;
+            message: string;
+            is_read: boolean;
+            created_at: string;
+          };
+          setNotifications((prev) => {
+            if (prev.some((n) => n.id === row.id)) return prev;
+            return [
+              {
+                id: row.id,
+                title: row.title,
+                desc: row.message,
+                read: row.is_read,
+                time: "Just now",
+              },
+              ...prev,
+            ];
+          });
+        }
+      )
+      .subscribe();
+
+    return () => {
+      active = false;
+      void supabase.removeChannel(channel);
+    };
+  }, [previewMode, currentUserId]);
 
   const unreadCount = notifications.filter((n) => !n.read).length;
+
+  async function handleMarkAllRead() {
+    setNotifications((prev) => prev.map((n) => ({ ...n, read: true })));
+    if (!previewMode && currentUserId) {
+      await fetch("/api/notifications", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ markAll: true }),
+      }).catch(() => {});
+    }
+  }
 
   useEffect(() => {
     if (!notifOpen) return;
@@ -187,11 +295,7 @@ export function DashboardShell({
                       {unreadCount > 0 && (
                         <button
                           type="button"
-                          onClick={() =>
-                            setNotifications((prev) =>
-                              prev.map((n) => ({ ...n, read: true }))
-                            )
-                          }
+                          onClick={handleMarkAllRead}
                           className="text-[11px] font-semibold text-[#03AED2] hover:underline cursor-pointer"
                         >
                           Mark all read
@@ -199,18 +303,24 @@ export function DashboardShell({
                       )}
                     </div>
                     <div className="divide-y divide-white/5 max-h-64 overflow-y-auto mt-1">
-                      {notifications.map((n) => (
-                        <div
-                          key={n.id}
-                          className={`px-2 py-2.5 text-xs ${n.read ? "opacity-60" : ""}`}
-                        >
-                          <div className="flex items-center justify-between gap-2">
-                            <span className="font-bold text-white">{n.title}</span>
-                            <span className="text-[10px] text-zinc-500">{n.time}</span>
+                      {notifications.length === 0 ? (
+                        <p className="px-2 py-4 text-xs text-zinc-500 text-center">
+                          No notifications yet.
+                        </p>
+                      ) : (
+                        notifications.map((n) => (
+                          <div
+                            key={n.id}
+                            className={`px-2 py-2.5 text-xs ${n.read ? "opacity-60" : ""}`}
+                          >
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="font-bold text-white">{n.title}</span>
+                              <span className="text-[10px] text-zinc-500">{n.time}</span>
+                            </div>
+                            <p className="text-zinc-400 mt-0.5">{n.desc}</p>
                           </div>
-                          <p className="text-zinc-400 mt-0.5">{n.desc}</p>
-                        </div>
-                      ))}
+                        ))
+                      )}
                     </div>
                   </div>
                 </>

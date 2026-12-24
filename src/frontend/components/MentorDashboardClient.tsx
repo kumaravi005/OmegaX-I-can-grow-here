@@ -7,9 +7,11 @@ import {
   BookOpen,
   Calendar,
   CalendarPlus,
+  Check,
   CheckCheck,
   CheckCircle2,
   ClipboardCheck,
+  ExternalLink,
   Home,
   MessageSquare,
   Plus,
@@ -62,6 +64,8 @@ interface MentorDashboardClientProps {
   initialNotes?: MentorNoteItem[];
   initialCheckins?: WeeklyCheckinItem[];
   initialResources?: ResourceItem[];
+  initialAttendanceMap?: Record<string, boolean>;
+  initialUnreadByStudent?: Record<string, number>;
   previewMode?: boolean;
 }
 
@@ -76,6 +80,8 @@ export function MentorDashboardClient({
   initialNotes,
   initialCheckins,
   initialResources,
+  initialAttendanceMap,
+  initialUnreadByStudent,
   previewMode = false,
 }: MentorDashboardClientProps) {
   const displayName = mentorName || (previewMode ? MOCK_MENTORS[0].fullName : "Mentor");
@@ -111,7 +117,16 @@ export function MentorDashboardClient({
   const [resKind, setResKind] = useState<ResourceItem["kind"]>("video");
   const [resCategory, setResCategory] = useState("Communication");
   const [resDesc, setResDesc] = useState("");
-  const [attendanceMap, setAttendanceMap] = useState<Record<string, boolean>>({});
+  const [attendanceMap, setAttendanceMap] = useState<Record<string, boolean>>(
+    initialAttendanceMap ?? {}
+  );
+  const [unreadByStudent, setUnreadByStudent] = useState<Record<string, number>>(
+    initialUnreadByStudent ?? {}
+  );
+  const [selectedInviteeIds, setSelectedInviteeIds] = useState<string[]>(
+    students[0]?.id ? [students[0].id] : []
+  );
+  const [openingAttachment, setOpeningAttachment] = useState(false);
 
   // Review modal state
   const [reviewTask, setReviewTask] = useState<TaskItem | null>(null);
@@ -180,9 +195,16 @@ export function MentorDashboardClient({
                   hour: "2-digit",
                   minute: "2-digit",
                 }),
+                isRead: false,
               },
             ];
           });
+          if (!(activeTab === "chat" && selectedStudentId === sender.id)) {
+            setUnreadByStudent((prev) => ({
+              ...prev,
+              [sender.id]: (prev[sender.id] ?? 0) + 1,
+            }));
+          }
           setToast(`New message from ${sender.fullName}`);
         }
       )
@@ -191,7 +213,18 @@ export function MentorDashboardClient({
     return () => {
       void supabase.removeChannel(channel);
     };
-  }, [previewMode, currentUserId, students]);
+  }, [previewMode, currentUserId, students, activeTab, selectedStudentId]);
+
+  useEffect(() => {
+    if (previewMode || activeTab !== "chat" || !selectedStudentId) return;
+    const target = students.find((s) => s.id === selectedStudentId);
+    if (!target?.userId) return;
+    void fetch("/api/messages/read", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ senderUserId: target.userId }),
+    }).catch(() => {});
+  }, [previewMode, activeTab, selectedStudentId, students]);
 
   useEffect(() => {
     if (!toast) return;
@@ -200,11 +233,12 @@ export function MentorDashboardClient({
   }, [toast]);
 
   useEffect(() => {
-    if (!reviewTask && !assignStudent) return;
+    if (!reviewTask && !assignStudent && !noteStudent) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         setReviewTask(null);
         setAssignStudent(null);
+        setNoteStudent(null);
       }
     };
     const prevOverflow = document.body.style.overflow;
@@ -214,15 +248,17 @@ export function MentorDashboardClient({
       document.body.style.overflow = prevOverflow;
       window.removeEventListener("keydown", onKey);
     };
-  }, [reviewTask, assignStudent]);
+  }, [reviewTask, assignStudent, noteStudent]);
 
   const pendingReviews = tasks.filter((t) => t.status === "submitted");
+  const pendingExtensions = tasks.filter((t) => t.extensionStatus === "pending");
+  const totalUnreadChat = Object.values(unreadByStudent).reduce((a, b) => a + b, 0);
 
   const navItems: NavItem[] = [
-    { id: "queue", label: "Queue", icon: Home, badge: pendingReviews.length },
+    { id: "queue", label: "Queue", icon: Home, badge: pendingReviews.length + pendingExtensions.length },
     { id: "students", label: "Students", icon: Users },
     { id: "sessions", label: "Sessions", icon: Calendar },
-    { id: "chat", label: "Chat", icon: MessageSquare },
+    { id: "chat", label: "Chat", icon: MessageSquare, badge: totalUnreadChat },
     { id: "settings", label: "Account", icon: Settings },
   ];
 
@@ -380,10 +416,11 @@ export function MentorDashboardClient({
     e.preventDefault();
     if (!assignStudent || !taskTitle.trim()) return;
 
-    const deadlineIso = new Date(
-      Date.now() + Number(deadlineDays) * 24 * 60 * 60 * 1000
+    const deadlineDaysNum = Number(deadlineDays) || 3;
+    let deadlineIso = new Date(
+      Date.now() + deadlineDaysNum * 24 * 60 * 60 * 1000
     ).toISOString();
-    const description =
+    let description =
       taskDesc.trim() || "Complete the assigned task and submit a short reflection.";
 
     setAssignSubmitting(true);
@@ -391,45 +428,25 @@ export function MentorDashboardClient({
       let assignedId = `t-${Date.now()}`;
 
       if (!previewMode) {
-        if (!mentorId) {
-          setToast("Mentor profile missing.");
-          return;
-        }
-        const supabase = createClient();
-        const { data: taskRow, error: taskError } = await supabase
-          .from("tasks")
-          .insert({
+        const res = await fetch("/api/mentor/tasks", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            studentId: assignStudent.id,
             title: taskTitle.trim(),
-            description,
+            description: taskDesc.trim() || undefined,
             category: taskCategory,
-            task_type: "custom",
-            created_by_mentor: mentorId,
-          })
-          .select("id")
-          .single();
-
-        if (taskError || !taskRow) {
-          setToast(taskError?.message ?? "Could not create task.");
+            deadlineDays: deadlineDaysNum,
+          }),
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          setToast(data.error ?? "Could not assign task.");
           return;
         }
-
-        const { data: stRow, error: assignError } = await supabase
-          .from("student_tasks")
-          .insert({
-            task_id: taskRow.id,
-            student_id: assignStudent.id,
-            assigned_by: mentorId,
-            status: "assigned",
-            deadline: deadlineIso,
-          })
-          .select("id")
-          .single();
-
-        if (assignError || !stRow) {
-          setToast(assignError?.message ?? "Could not assign task.");
-          return;
-        }
-        assignedId = stRow.id;
+        assignedId = data.studentTaskId;
+        deadlineIso = data.deadlineIso;
+        description = data.description;
       }
 
       const newTask: TaskItem = {
@@ -483,32 +500,32 @@ export function MentorDashboardClient({
     }
 
     let createdId = `ses-${Date.now()}`;
-    const resolvedLink = useBuiltInCall ? buildJitsiRoomUrl(createdId) : sessionLink.trim();
+    let resolvedLink = useBuiltInCall ? buildJitsiRoomUrl(createdId) : sessionLink.trim();
 
     if (!previewMode) {
-      if (!mentorId) {
-        setToast("Mentor profile missing.");
-        return;
-      }
-      const supabase = createClient();
-      const { data: sessionRow, error } = await supabase
-        .from("sessions")
-        .insert({
-          mentor_id: mentorId,
+      const res = await fetch("/api/mentor/sessions", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
           title: sessionTitle.trim(),
           description: "Scheduled mentorship session.",
-          session_type: sessionType,
-          meeting_link: resolvedLink,
-          scheduled_at: scheduledAt,
-        })
-        .select("id")
-        .single();
-
-      if (error || !sessionRow) {
-        setToast(error?.message ?? "Could not schedule session.");
+          sessionType,
+          scheduledAt,
+          useBuiltInCall,
+          meetingLink: useBuiltInCall ? null : sessionLink.trim(),
+          studentIds:
+            sessionType === "1on1"
+              ? selectedInviteeIds.slice(0, 1)
+              : selectedInviteeIds,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setToast(data.error ?? "Could not schedule session.");
         return;
       }
-      createdId = sessionRow.id;
+      createdId = data.session.id;
+      resolvedLink = data.session.meetingLink;
     }
 
     setSessions((prev) => [
@@ -521,14 +538,75 @@ export function MentorDashboardClient({
         scheduledLabel,
         scheduledIso: scheduledAt,
         startsInMinutes: Math.round((chosenDate.getTime() - Date.now()) / (1000 * 60)),
-        meetingLink: useBuiltInCall ? buildJitsiRoomUrl(createdId) : sessionLink.trim(),
+        meetingLink: resolvedLink,
       },
       ...prev,
     ]);
     setSessionTitle("");
     setSessionLink("");
     setSessionDateTime("");
-    setToast("Session scheduled successfully.");
+    setToast("Session scheduled & students notified.");
+  }
+
+  async function handleExtensionDecision(
+    studentTaskId: string,
+    decision: "approved" | "rejected"
+  ) {
+    if (!previewMode) {
+      const res = await fetch("/api/mentor/extension", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ studentTaskId, decision, extendDays: 2 }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setToast(data.error ?? "Could not update extension request.");
+        return;
+      }
+      setTasks((prev) =>
+        prev.map((t) =>
+          t.id === studentTaskId
+            ? {
+                ...t,
+                extensionStatus: decision,
+                deadlineIso: data.deadline ?? t.deadlineIso,
+                dueLabel:
+                  decision === "approved"
+                    ? `Due ${new Date(data.deadline).toLocaleDateString()}`
+                    : t.dueLabel,
+              }
+            : t
+        )
+      );
+    } else {
+      setTasks((prev) =>
+        prev.map((t) =>
+          t.id === studentTaskId ? { ...t, extensionStatus: decision } : t
+        )
+      );
+    }
+    setToast(decision === "approved" ? "Extension approved (+2 days)." : "Extension declined.");
+  }
+
+  async function handleOpenAttachment(studentTaskId: string) {
+    if (previewMode) {
+      setToast("Preview Mode: attachment preview requires live Supabase Storage.");
+      return;
+    }
+    setOpeningAttachment(true);
+    try {
+      const res = await fetch(
+        `/api/submissions/signed-url?studentTaskId=${encodeURIComponent(studentTaskId)}`
+      );
+      const data = await res.json();
+      if (!res.ok || !data.url) {
+        setToast(data.error ?? "Could not open attachment.");
+        return;
+      }
+      window.open(data.url, "_blank", "noopener,noreferrer");
+    } finally {
+      setOpeningAttachment(false);
+    }
   }
 
   async function handleSendChat(e: FormEvent) {
@@ -607,7 +685,13 @@ export function MentorDashboardClient({
       subtitle="Review student submissions within the 8-hour SLA and guide your cohort."
       navItems={navItems}
       activeTab={activeTab}
-      onTabChange={setActiveTab}
+      onTabChange={(tab) => {
+        setActiveTab(tab);
+        if (tab === "chat" && selectedStudentId) {
+          setUnreadByStudent((prev) => ({ ...prev, [selectedStudentId]: 0 }));
+        }
+      }}
+      currentUserId={currentUserId}
       previewMode={previewMode}
     >
       {activeTab === "queue" && (
@@ -693,6 +777,48 @@ export function MentorDashboardClient({
               </div>
             )}
           </section>
+
+          {/* Pending Extension Requests */}
+          {pendingExtensions.length > 0 && (
+            <section className="space-y-3">
+              <h2 className="text-lg font-extrabold text-[#F8DE22]">
+                Deadline Extension Requests ({pendingExtensions.length})
+              </h2>
+              <div className="space-y-3">
+                {pendingExtensions.map((task) => (
+                  <div
+                    key={task.id}
+                    className="rounded-2xl border border-[#F8DE22]/35 bg-[#F8DE22]/10 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                  >
+                    <div>
+                      <p className="font-bold text-white text-sm">
+                        {task.studentName} — {task.title}
+                      </p>
+                      <p className="text-xs text-zinc-300 mt-0.5">
+                        {task.extensionReason || "Requested extra time to complete."}
+                      </p>
+                    </div>
+                    <div className="flex gap-2 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => handleExtensionDecision(task.id, "approved")}
+                        className="rounded-xl bg-emerald-500/20 border border-emerald-500/40 px-3.5 py-2 text-xs font-bold text-emerald-300 hover:bg-emerald-500/30 cursor-pointer"
+                      >
+                        Approve (+2d)
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleExtensionDecision(task.id, "rejected")}
+                        className="rounded-xl bg-white/5 border border-white/15 px-3.5 py-2 text-xs font-bold text-zinc-300 hover:bg-white/10 cursor-pointer"
+                      >
+                        Decline
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </section>
+          )}
 
           {/* Student Weekly Check-Ins Feed */}
           <section className="space-y-3">
@@ -983,6 +1109,42 @@ export function MentorDashboardClient({
                 {overlapWarning}
               </p>
             )}
+            {students.length > 0 && (
+              <div className="space-y-2">
+                <p className="text-[11px] font-bold uppercase tracking-wider text-zinc-400">
+                  Invite Students {sessionType === "1on1" ? "(pick 1)" : "(select all that apply)"}
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  {students.map((st) => {
+                    const checked = selectedInviteeIds.includes(st.id);
+                    return (
+                      <button
+                        key={st.id}
+                        type="button"
+                        onClick={() => {
+                          if (sessionType === "1on1") {
+                            setSelectedInviteeIds([st.id]);
+                          } else {
+                            setSelectedInviteeIds((prev) =>
+                              prev.includes(st.id)
+                                ? prev.filter((id) => id !== st.id)
+                                : [...prev, st.id]
+                            );
+                          }
+                        }}
+                        className={`rounded-full border px-3 py-1.5 text-xs font-semibold transition cursor-pointer ${
+                          checked
+                            ? "bg-[#F45B26] border-[#F45B26] text-white"
+                            : "bg-white/5 border-white/10 text-zinc-300 hover:text-white"
+                        }`}
+                      >
+                        {st.fullName}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
             <button
               type="submit"
               className="rounded-xl bg-[linear-gradient(135deg,#F45B26_0%,#D12052_100%)] px-6 py-2.5 text-sm font-bold text-white cursor-pointer"
@@ -1087,14 +1249,22 @@ export function MentorDashboardClient({
               <button
                 key={student.id}
                 type="button"
-                onClick={() => setSelectedStudentId(student.id)}
-                className={`shrink-0 rounded-full px-4 py-2 text-xs font-bold border transition cursor-pointer ${
+                onClick={() => {
+                  setSelectedStudentId(student.id);
+                  setUnreadByStudent((prev) => ({ ...prev, [student.id]: 0 }));
+                }}
+                className={`shrink-0 rounded-full px-4 py-2 text-xs font-bold border transition cursor-pointer inline-flex items-center gap-1.5 ${
                   selectedStudentId === student.id
                     ? "bg-[#F45B26] text-white border-[#F45B26]"
                     : "bg-white/5 text-zinc-300 border-white/10"
                 }`}
               >
                 {student.fullName}
+                {(unreadByStudent[student.id] ?? 0) > 0 && (
+                  <span className="h-4 min-w-4 rounded-full bg-[#F8DE22] text-zinc-950 text-[10px] font-black px-1 inline-flex items-center justify-center">
+                    {unreadByStudent[student.id]}
+                  </span>
+                )}
               </button>
             ))}
           </div>
@@ -1105,17 +1275,27 @@ export function MentorDashboardClient({
               <button
                 key={student.id}
                 type="button"
-                onClick={() => setSelectedStudentId(student.id)}
-                className={`w-full text-left rounded-xl px-4 py-3 transition cursor-pointer ${
+                onClick={() => {
+                  setSelectedStudentId(student.id);
+                  setUnreadByStudent((prev) => ({ ...prev, [student.id]: 0 }));
+                }}
+                className={`w-full text-left rounded-xl px-4 py-3 transition cursor-pointer flex items-center justify-between gap-2 ${
                   selectedStudentId === student.id
                     ? "bg-white/10 border border-white/15"
                     : "hover:bg-white/5 border border-transparent"
                 }`}
               >
-                <p className="font-bold text-sm text-white">{student.fullName}</p>
-                <p className="text-xs text-zinc-500">
-                  Class {student.classLevel} • {student.lastActive}
-                </p>
+                <div>
+                  <p className="font-bold text-sm text-white">{student.fullName}</p>
+                  <p className="text-xs text-zinc-500">
+                    Class {student.classLevel} • {student.lastActive}
+                  </p>
+                </div>
+                {(unreadByStudent[student.id] ?? 0) > 0 && (
+                  <span className="h-5 min-w-5 rounded-full bg-[#F45B26] text-white text-[10px] font-black px-1.5 inline-flex items-center justify-center">
+                    {unreadByStudent[student.id]}
+                  </span>
+                )}
               </button>
             ))}
           </div>
@@ -1145,7 +1325,12 @@ export function MentorDashboardClient({
                       </div>
                       <span className="text-[10px] text-zinc-500 mt-1 inline-flex items-center gap-1">
                         {msg.timeLabel}
-                        {isMine && <CheckCheck className="h-3 w-3 text-[#F45B26]" />}
+                        {isMine &&
+                          (msg.isRead ? (
+                            <CheckCheck className="h-3 w-3 text-[#03AED2]" />
+                          ) : (
+                            <Check className="h-3 w-3 text-zinc-500" />
+                          ))}
                       </span>
                     </div>
                   );
@@ -1218,8 +1403,21 @@ export function MentorDashboardClient({
                 <X className="h-5 w-5" />
               </button>
             </div>
-            <div className="rounded-xl bg-white/5 border border-white/10 p-4 text-sm text-zinc-200">
-              {reviewTask.submissionText}
+            <div className="rounded-xl bg-white/5 border border-white/10 p-4 text-sm text-zinc-200 space-y-3">
+              <p>{reviewTask.submissionText}</p>
+              {(reviewTask.hasAttachment || reviewTask.submissionFileName) && (
+                <button
+                  type="button"
+                  disabled={openingAttachment}
+                  onClick={() => handleOpenAttachment(reviewTask.id)}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-[#03AED2]/40 bg-[#03AED2]/10 px-3 py-1.5 text-xs font-bold text-[#03AED2] hover:bg-[#03AED2]/20 transition cursor-pointer"
+                >
+                  <ExternalLink className="h-3.5 w-3.5" />
+                  {openingAttachment
+                    ? "Opening attachment..."
+                    : "View Uploaded Attachment"}
+                </button>
+              )}
             </div>
             <form onSubmit={handleReviewSubmit} className="space-y-4">
               <textarea

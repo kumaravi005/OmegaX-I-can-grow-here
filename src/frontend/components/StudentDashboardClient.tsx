@@ -7,6 +7,7 @@ import {
   BookOpen,
   Calendar,
   CalendarPlus,
+  Check,
   CheckCheck,
   CheckCircle2,
   ClipboardList,
@@ -57,6 +58,8 @@ interface StudentDashboardClientProps {
   city?: string;
   growthLevel?: string;
   consistencyScore?: number;
+  streakDays?: number;
+  unreadChatCount?: number;
   initialTasks?: TaskItem[];
   initialSessions?: SessionItem[];
   initialMessages?: ChatMessage[];
@@ -82,6 +85,8 @@ export function StudentDashboardClient({
   city,
   growthLevel,
   consistencyScore,
+  streakDays,
+  unreadChatCount,
   initialTasks,
   initialSessions,
   initialMessages,
@@ -95,9 +100,11 @@ export function StudentDashboardClient({
   const displayCity = city || (previewMode ? defaultStudent.city : "India");
   const displayLevel = growthLevel || (previewMode ? defaultStudent.growthLevel : "Explorer");
   const displayScore = consistencyScore ?? (previewMode ? defaultStudent.consistencyScore : 0);
+  const displayStreak = previewMode ? defaultStudent.streakDays : (streakDays ?? 0);
   const displayMentorName = mentorName || (previewMode ? "Aarav Sharma" : "Primary Mentor");
 
   const [activeTab, setActiveTab] = useState("overview");
+  const [unreadChat, setUnreadChat] = useState(previewMode ? 0 : (unreadChatCount ?? 0));
   const [sessionView, setSessionView] = useState<"calendar" | "list">("calendar");
   const [tasks, setTasks] = useState<TaskItem[]>(
     previewMode ? MOCK_TASKS.filter((t) => t.studentId === "s-1") : (initialTasks ?? [])
@@ -163,16 +170,18 @@ export function StudentDashboardClient({
                 id: row.id,
                 senderRole: "mentor",
                 senderName: displayMentorName,
-                partnerId: "s-1",
+                partnerId: studentProfileId ?? "s-1",
                 partnerName: displayName,
                 content: row.content,
                 timeLabel: new Date(row.sent_at).toLocaleTimeString([], {
                   hour: "2-digit",
                   minute: "2-digit",
                 }),
+                isRead: false,
               },
             ];
           });
+          setUnreadChat((prev) => (activeTab === "chat" ? 0 : prev + 1));
           setToast(`New message from ${displayMentorName}`);
         }
       )
@@ -181,7 +190,16 @@ export function StudentDashboardClient({
     return () => {
       void supabase.removeChannel(channel);
     };
-  }, [previewMode, currentUserId, displayMentorName, displayName]);
+  }, [previewMode, currentUserId, studentProfileId, displayMentorName, displayName, activeTab]);
+
+  useEffect(() => {
+    if (previewMode || activeTab !== "chat" || !mentorUserId) return;
+    void fetch("/api/messages/read", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ senderUserId: mentorUserId }),
+    }).catch(() => {});
+  }, [previewMode, activeTab, mentorUserId]);
 
   const activeTask = tasks.find((t) => t.status === "assigned");
   const calendarEvents: CalendarEventItem[] = useMemo(() => {
@@ -272,7 +290,7 @@ export function StudentDashboardClient({
       badge: tasks.filter((t) => t.status === "assigned").length,
     },
     { id: "sessions", label: "Sessions", icon: Calendar },
-    { id: "chat", label: "Chat", icon: MessageSquare },
+    { id: "chat", label: "Chat", icon: MessageSquare, badge: unreadChat },
     { id: "growth", label: "Growth", icon: Trophy },
     { id: "settings", label: "Account", icon: Settings },
   ];
@@ -436,6 +454,26 @@ export function StudentDashboardClient({
   const filteredTasks =
     taskFilter === "all" ? tasks : tasks.filter((t) => t.status === taskFilter);
 
+  async function handleRequestExtension(taskId: string) {
+    if (!previewMode) {
+      const res = await fetch("/api/student/extension", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ studentTaskId: taskId }),
+      });
+      if (!res.ok) {
+        const err = await res.json();
+        setToast(err.error ?? "Could not send extension request.");
+        return;
+      }
+    }
+    setExtensionRequestedIds((prev) => (prev.includes(taskId) ? prev : [...prev, taskId]));
+    setTasks((prev) =>
+      prev.map((t) => (t.id === taskId ? { ...t, extensionStatus: "pending" } : t))
+    );
+    setToast("Extension request sent to your mentor.");
+  }
+
   return (
     <DashboardShell
       roleLabel="Student Portal"
@@ -444,7 +482,11 @@ export function StudentDashboardClient({
       subtitle={`Class ${displayClass} • ${displayCity} • ${displayLevel}`}
       navItems={navItems}
       activeTab={activeTab}
-      onTabChange={setActiveTab}
+      onTabChange={(tab) => {
+        setActiveTab(tab);
+        if (tab === "chat") setUnreadChat(0);
+      }}
+      currentUserId={currentUserId}
       previewMode={previewMode}
     >
       {activeTab === "overview" && (
@@ -466,7 +508,7 @@ export function StudentDashboardClient({
               </p>
               <p className="text-xl font-black text-[#F45B26] mt-2 flex items-center gap-2">
                 <Flame className="h-5 w-5" />
-                {defaultStudent.streakDays} Days
+                {displayStreak} Days
               </p>
             </div>
             <div className="glass-panel rounded-2xl p-5">
@@ -549,16 +591,20 @@ export function StudentDashboardClient({
                   </button>
                   <button
                     type="button"
-                    onClick={() => {
-                      if (!extensionRequestedIds.includes(activeTask.id)) {
-                        setExtensionRequestedIds((prev) => [...prev, activeTask.id]);
-                        setToast("Extension request sent to your mentor.");
-                      }
-                    }}
-                    className="rounded-xl border border-white/15 bg-white/5 px-4 py-3 text-sm font-semibold text-zinc-300 hover:bg-white/10 transition cursor-pointer"
+                    disabled={
+                      activeTask.extensionStatus === "pending" ||
+                      extensionRequestedIds.includes(activeTask.id)
+                    }
+                    onClick={() => handleRequestExtension(activeTask.id)}
+                    className="rounded-xl border border-white/15 bg-white/5 px-4 py-3 text-sm font-semibold text-zinc-300 hover:bg-white/10 transition disabled:opacity-60 cursor-pointer"
                   >
-                    {extensionRequestedIds.includes(activeTask.id)
-                      ? "Extension Requested"
+                    {activeTask.extensionStatus === "pending" ||
+                    extensionRequestedIds.includes(activeTask.id)
+                      ? "Extension Pending"
+                      : activeTask.extensionStatus === "approved"
+                      ? "Extension Approved"
+                      : activeTask.extensionStatus === "rejected"
+                      ? "Extension Declined"
                       : "Request Extension"}
                   </button>
                 </div>
@@ -906,7 +952,12 @@ export function StudentDashboardClient({
                   </div>
                   <span className="text-[10px] text-zinc-500 mt-1 inline-flex items-center gap-1">
                     {msg.timeLabel}
-                    {isMine && <CheckCheck className="h-3 w-3 text-[#03AED2]" />}
+                    {isMine &&
+                      (msg.isRead ? (
+                        <CheckCheck className="h-3 w-3 text-[#03AED2]" />
+                      ) : (
+                        <Check className="h-3 w-3 text-zinc-500" />
+                      ))}
                   </span>
                 </div>
               );

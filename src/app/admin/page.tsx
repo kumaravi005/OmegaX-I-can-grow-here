@@ -35,10 +35,10 @@ export default async function AdminDashboardPage() {
     { data: pendingSubRows },
     { data: subscriptionRows },
   ] = await Promise.all([
-    supabase.from("users").select("id, phone, role"),
+    supabase.from("users").select("id, phone, role, is_active"),
     supabase
       .from("student_profiles")
-      .select("id, user_id, full_name, class_level, school_name, city, growth_level, consistency_score, created_at"),
+      .select("id, user_id, full_name, class_level, school_name, city, growth_level, consistency_score, streak_days, last_active_at, created_at"),
     supabase
       .from("mentors")
       .select("id, user_id, full_name, bio, expertise"),
@@ -68,9 +68,11 @@ export default async function AdminDashboardPage() {
 
   const phoneByUserId = new Map<string, string>();
   const roleByUserId = new Map<string, string>();
+  const activeByUserId = new Map<string, boolean>();
   for (const row of usersRows ?? []) {
     phoneByUserId.set(row.id, row.phone);
     roleByUserId.set(row.id, row.role);
+    activeByUserId.set(row.id, row.is_active !== false);
   }
 
   const primaryMentorByStudent = new Map<string, string>();
@@ -95,9 +97,10 @@ export default async function AdminDashboardPage() {
       city: s.city,
       growthLevel: s.growth_level,
       consistencyScore: s.consistency_score,
-      streakDays: 0,
-      lastActive: new Date(s.created_at).toLocaleDateString(),
+      streakDays: s.streak_days ?? 0,
+      lastActive: new Date(s.last_active_at ?? s.created_at).toLocaleDateString(),
       assignedMentorId: primaryMentorByStudent.get(s.id) ?? null,
+      isActive: activeByUserId.get(s.user_id) ?? true,
     };
   });
 
@@ -111,6 +114,7 @@ export default async function AdminDashboardPage() {
       expertise: m.expertise ?? [],
       bio: m.bio ?? "",
       studentCount: mentorStudentCounts.get(m.id) ?? 0,
+      isActive: activeByUserId.get(m.user_id) ?? true,
     };
   });
 
@@ -156,6 +160,7 @@ export default async function AdminDashboardPage() {
 
   return (
     <AdminDashboardClient
+      currentUserId={user.id}
       initialStudents={liveStudents}
       initialMentors={liveMentors}
       initialLeads={liveLeads}

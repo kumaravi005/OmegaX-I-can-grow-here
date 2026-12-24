@@ -28,7 +28,7 @@ export default async function StudentDashboardPage() {
 
   const { data: profile } = await supabase
     .from("student_profiles")
-    .select("id, full_name, class_level, city, growth_level, consistency_score")
+    .select("id, full_name, class_level, city, growth_level, consistency_score, streak_days")
     .eq("user_id", user.id)
     .maybeSingle();
 
@@ -64,7 +64,7 @@ export default async function StudentDashboardPage() {
     supabase
       .from("student_tasks")
       .select(
-        "id, status, deadline, assigned_at, tasks(title, description, category, task_type), submissions(content, attachment_url, mentor_feedback, reviewed_at, submitted_at)"
+        "id, status, deadline, assigned_at, extension_status, extension_reason, tasks(title, description, category, task_type), submissions(content, attachment_url, mentor_feedback, reviewed_at, submitted_at)"
       )
       .eq("student_id", profile.id)
       .order("assigned_at", { ascending: false }),
@@ -78,7 +78,7 @@ export default async function StudentDashboardPage() {
       .eq("student_id", profile.id),
     supabase
       .from("messages")
-      .select("id, sender_id, receiver_id, content, sent_at")
+      .select("id, sender_id, receiver_id, content, sent_at, read_at")
       .or(`sender_id.eq.${user.id},receiver_id.eq.${user.id}`)
       .order("sent_at", { ascending: true }),
     supabase.from("achievements").select("id, title, description"),
@@ -126,12 +126,15 @@ export default async function StudentDashboardPage() {
       deadlineIso: row.deadline,
       submissionText: subObj?.content ?? undefined,
       submissionFileName: subObj?.attachment_url ? "Attachment uploaded" : undefined,
+      hasAttachment: Boolean(subObj?.attachment_url),
       mentorFeedback: subObj?.mentor_feedback ?? undefined,
       reviewedAt: subObj?.reviewed_at
         ? new Date(subObj.reviewed_at).toLocaleDateString()
         : undefined,
       studentId: profile.id,
       studentName: profile.full_name,
+      extensionStatus: (row.extension_status ?? "none") as TaskItem["extensionStatus"],
+      extensionReason: row.extension_reason ?? undefined,
     };
   });
 
@@ -166,7 +169,12 @@ export default async function StudentDashboardPage() {
       hour: "2-digit",
       minute: "2-digit",
     }),
+    isRead: Boolean(m.read_at),
   }));
+
+  const unreadChatCount = (messageRows ?? []).filter(
+    (m) => m.receiver_id === user.id && !m.read_at
+  ).length;
 
   const earnedSet = new Set((earnedAchievements ?? []).map((e) => e.achievement_id));
   const liveAchievements: AchievementItem[] = (allAchievements ?? []).map((a) => ({
@@ -196,6 +204,8 @@ export default async function StudentDashboardPage() {
       city={profile.city}
       growthLevel={profile.growth_level}
       consistencyScore={profile.consistency_score}
+      streakDays={profile.streak_days ?? 0}
+      unreadChatCount={unreadChatCount}
       initialTasks={liveTasks}
       initialSessions={liveSessions}
       initialMessages={liveMessages}
