@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { Calendar, ChevronRight, Compass, LogIn, Tag, Users } from "lucide-react";
+import { Calendar, ChevronDown, ChevronRight, Info, LogIn, Phone, Tag, Users } from "lucide-react";
 import { ClaritySessionModal } from "@/frontend/components/ClaritySessionModal";
 
 export default function Home() {
@@ -12,9 +12,10 @@ export default function Home() {
   const [isClarityModalOpen, setIsClarityModalOpen] = useState(false);
   const [selectedPlan, setSelectedPlan] = useState<string | null>(null);
   const [activeSection, setActiveSection] = useState<string>("");
+  const [openFaqIndex, setOpenFaqIndex] = useState<number | null>(0);
 
   useEffect(() => {
-    const sectionIds = ["ecosystem", "journey", "mentors", "pricing"];
+    const sectionIds = ["about", "journey", "mentors", "pricing", "cta"];
     const elements = sectionIds
       .map((id) => document.getElementById(id))
       .filter((el): el is HTMLElement => el !== null);
@@ -152,10 +153,11 @@ export default function Home() {
           <div className="hidden md:flex items-center gap-3">
             <nav className="flex items-center gap-1" aria-label="Main navigation">
               {[
-                { id: "ecosystem", label: "How It Works" },
+                { id: "about", label: "About" },
                 { id: "journey", label: "Program" },
                 { id: "mentors", label: "Mentors" },
                 { id: "pricing", label: "Pricing" },
+                { id: "cta", label: "Contact" },
               ].map((item) => {
                 const isActive = activeSection === item.id;
                 return (
@@ -222,10 +224,11 @@ export default function Home() {
         >
           <nav className="flex flex-col p-2" aria-label="Mobile navigation">
             {[
-              { href: "#ecosystem", label: "How It Works", icon: Compass },
+              { href: "#about", label: "About", icon: Info },
               { href: "#journey", label: "Program", icon: Calendar },
               { href: "#mentors", label: "Mentors", icon: Users },
               { href: "#pricing", label: "Pricing", icon: Tag },
+              { href: "#cta", label: "Contact", icon: Phone },
             ].map((item) => {
               const Icon = item.icon;
               return (
@@ -682,6 +685,41 @@ export default function Home() {
           </div>
         </section>
 
+        {/* About Section */}
+        <section id="about" className="py-10 sm:py-12 md:py-14 border-t border-white/5">
+          <div className="max-w-5xl mx-auto px-4 sm:px-6 md:px-8">
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-start">
+              <div className="lg:col-span-7">
+                <p className="text-xs font-bold uppercase tracking-[0.16em] text-[#F8DE22] mb-3">
+                  About OmegaX
+                </p>
+                <h2 className="text-2xl sm:text-3xl md:text-4xl font-extrabold tracking-tight text-white mb-4 leading-tight">
+                  Built so small-town students don&apos;t figure out the future alone.
+                </h2>
+                <p className="text-sm sm:text-base text-zinc-400 leading-relaxed mb-4">
+                  Most students in tier-2 and tier-3 towns never lack intelligence or hard work — they lack someone who has walked the path ahead of them. OmegaX pairs every student with a real mentor, weekly habits, and honest feedback within 8 hours.
+                </p>
+                <p className="text-sm sm:text-base text-zinc-300 leading-relaxed">
+                  Our promise is simple: build clarity early, stay consistent every week, and <strong className="text-white">look beyond limits</strong>.
+                </p>
+              </div>
+
+              <div className="lg:col-span-5 border-t lg:border-t-0 lg:border-l border-white/10 pt-6 lg:pt-0 lg:pl-10 space-y-5">
+                {[
+                  { value: "Class 8–12", label: "Focused on the years where career direction matters most" },
+                  { value: "CBSE & BSEB", label: "Built around Indian school students and parent expectations" },
+                  { value: "1-on-1 Guided", label: "Personal mentor, habit loop, and 8-hour review support" },
+                ].map((stat) => (
+                  <div key={stat.value} className="border-b border-white/10 pb-4 last:border-b-0 last:pb-0">
+                    <p className="text-xl font-extrabold text-[#F8DE22]">{stat.value}</p>
+                    <p className="text-xs sm:text-sm text-zinc-400 mt-0.5">{stat.label}</p>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        </section>
+
         {/* Meet Our Mentors Section */}
         <section id="mentors" className="py-8 sm:py-12 md:py-14 bg-[#09090c] border-y border-white/5 relative overflow-hidden">
           {/* Glowing blobs in background styled with our custom color palette */}
@@ -903,6 +941,64 @@ export default function Home() {
           </div>
         </section>
 
+        {/* FAQ Section */}
+        <section id="faq" className="py-10 sm:py-12 md:py-14 bg-[#09090c] border-t border-white/5">
+          <div className="max-w-3xl mx-auto px-4 sm:px-6 md:px-8">
+            <div className="text-center mb-8">
+              <h2 className="text-2xl sm:text-3xl md:text-4xl font-extrabold tracking-tight text-white">
+                Frequently Asked Questions
+              </h2>
+            </div>
+
+            <div className="divide-y divide-white/10 border-y border-white/10">
+              {[
+                {
+                  q: "Is Discovery Week really free?",
+                  a: "Yes. You can book a free Career Clarity Session and experience our mentorship approach before committing to any paid plan.",
+                },
+                {
+                  q: "How do students get their login and password?",
+                  a: "Once you register through our form or WhatsApp, the OmegaX Core Admin creates your account using your mobile number and shares your initial password securely. You can change your password anytime inside your dashboard.",
+                },
+                {
+                  q: "What happens after the 7-day Discovery Week?",
+                  a: "Our team reviews your goals and matches you with a primary mentor. If you choose to continue, you can pick the 1-Month (₹599), 3-Month (₹1499), or 6-Month (₹2499) pass.",
+                },
+                {
+                  q: "How do we pay for a plan?",
+                  a: "We currently accept direct UPI payments with confirmation from the OmegaX team on WhatsApp — simple, safe, and zero extra gateway charges.",
+                },
+              ].map((item, idx) => {
+                const isOpen = openFaqIndex === idx;
+                return (
+                  <div key={item.q}>
+                    <button
+                      type="button"
+                      onClick={() => setOpenFaqIndex(isOpen ? null : idx)}
+                      aria-expanded={isOpen}
+                      className="w-full py-4 sm:py-5 flex items-center justify-between gap-4 text-left cursor-pointer group"
+                    >
+                      <span className="text-sm sm:text-base font-bold text-white group-hover:text-[#F8DE22] transition-colors">
+                        {item.q}
+                      </span>
+                      <ChevronDown
+                        className={`h-4 w-4 text-zinc-400 shrink-0 transition-transform duration-200 ${
+                          isOpen ? "rotate-180 text-[#F8DE22]" : ""
+                        }`}
+                      />
+                    </button>
+                    {isOpen && (
+                      <p className="pb-5 text-xs sm:text-sm text-zinc-400 leading-relaxed pr-6">
+                        {item.a}
+                      </p>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </section>
+
         {/* Final CTA */}
         <section id="cta" className="py-10 sm:py-12 md:py-14 bg-[#060608] border-t border-white/5 relative overflow-hidden">
           {/* Glowing backdrop with our brand colors */}
@@ -984,9 +1080,10 @@ export default function Home() {
               <h5 className="text-sm font-bold text-white uppercase tracking-wider mb-5">Explore</h5>
               <ul className="space-y-3.5">
                 {[
-                  { label: "How It Works", href: "#ecosystem" },
+                  { label: "About", href: "#about" },
                   { label: "4-Week Program", href: "#journey" },
                   { label: "Pricing", href: "#pricing" },
+                  { label: "FAQs", href: "#faq" },
                 ].map((item) => (
                   <li key={item.label}>
                     <Link href={item.href} className="text-zinc-400 hover:text-white transition-colors duration-200 text-sm font-medium">

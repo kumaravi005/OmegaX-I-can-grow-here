@@ -5,9 +5,12 @@ import { getMinutesUntil, getSlaHoursRemaining } from "@/backend/lib/time";
 import { MentorDashboardClient } from "@/frontend/components/MentorDashboardClient";
 import type {
   ChatMessage,
+  MentorNoteItem,
+  ResourceItem,
   SessionItem,
   StudentSummary,
   TaskItem,
+  WeeklyCheckinItem,
 } from "@/frontend/lib/mock-data";
 
 export default async function MentorDashboardPage() {
@@ -98,15 +101,52 @@ export default async function MentorDashboardPage() {
 
   const studentIds = liveStudents.map((s) => s.id);
   let liveTasks: TaskItem[] = [];
+  let liveNotes: MentorNoteItem[] = [];
+  let liveCheckins: WeeklyCheckinItem[] = [];
+  let liveResources: ResourceItem[] = [];
 
   if (studentIds.length > 0) {
-    const { data: taskRows } = await supabase
-      .from("student_tasks")
-      .select(
-        "id, student_id, status, deadline, assigned_at, tasks(title, description, category, task_type), submissions(content, attachment_url, mentor_feedback, submitted_at, reviewed_at)"
-      )
-      .in("student_id", studentIds)
-      .order("assigned_at", { ascending: false });
+    const [
+      { data: taskRows },
+      { data: noteRows },
+      { data: checkinRows },
+    ] = await Promise.all([
+      supabase
+        .from("student_tasks")
+        .select(
+          "id, student_id, status, deadline, assigned_at, tasks(title, description, category, task_type), submissions(content, attachment_url, mentor_feedback, submitted_at, reviewed_at)"
+        )
+        .in("student_id", studentIds)
+        .order("assigned_at", { ascending: false }),
+      supabase
+        .from("mentor_notes")
+        .select("id, student_id, note, created_at")
+        .eq("mentor_id", mentor.id)
+        .order("created_at", { ascending: false }),
+      supabase
+        .from("weekly_checkins")
+        .select("id, student_id, mood, hours_studied, note, created_at")
+        .in("student_id", studentIds)
+        .order("created_at", { ascending: false })
+        .limit(20),
+    ]);
+
+    liveNotes = (noteRows ?? []).map((n) => ({
+      id: n.id,
+      studentId: n.student_id,
+      note: n.note,
+      createdLabel: new Date(n.created_at).toLocaleDateString(),
+    }));
+
+    liveCheckins = (checkinRows ?? []).map((c) => ({
+      id: c.id,
+      studentId: c.student_id,
+      studentName: studentNameById.get(c.student_id) ?? "Student",
+      mood: c.mood,
+      hoursStudied: Number(c.hours_studied),
+      note: c.note,
+      createdLabel: new Date(c.created_at).toLocaleDateString(),
+    }));
 
     liveTasks = (taskRows ?? []).map((row) => {
       const t = Array.isArray(row.tasks) ? row.tasks[0] : row.tasks;
@@ -148,6 +188,7 @@ export default async function MentorDashboardPage() {
     sessionType: s.session_type,
     mentorName: mentor.full_name,
     scheduledLabel: new Date(s.scheduled_at).toLocaleString(),
+    scheduledIso: s.scheduled_at,
     startsInMinutes: getMinutesUntil(s.scheduled_at),
     meetingLink: s.meeting_link,
   }));
@@ -169,6 +210,21 @@ export default async function MentorDashboardPage() {
     };
   });
 
+  const { data: resourceRows } = await supabase
+    .from("resources")
+    .select("id, title, description, url, kind, category")
+    .order("created_at", { ascending: false })
+    .limit(50);
+
+  liveResources = (resourceRows ?? []).map((r) => ({
+    id: r.id,
+    title: r.title,
+    description: r.description,
+    url: r.url,
+    kind: r.kind,
+    category: r.category,
+  }));
+
   return (
     <MentorDashboardClient
       currentUserId={user.id}
@@ -178,6 +234,9 @@ export default async function MentorDashboardPage() {
       initialTasks={liveTasks}
       initialSessions={liveSessions}
       initialMessages={liveMessages}
+      initialNotes={liveNotes}
+      initialCheckins={liveCheckins}
+      initialResources={liveResources}
     />
   );
 }

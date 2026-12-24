@@ -1,12 +1,17 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
+import Link from "next/link";
 import {
   Award,
+  BookOpen,
   Calendar,
+  CalendarPlus,
+  CheckCheck,
   CheckCircle2,
   ClipboardList,
   Clock,
+  ExternalLink,
   Flame,
   Home,
   MessageSquare,
@@ -14,28 +19,37 @@ import {
   Settings,
   Trophy,
   Upload,
+  Video,
   X,
 } from "lucide-react";
 import { DashboardShell, type NavItem } from "@/frontend/components/DashboardShell";
 import { ChangePasswordCard } from "@/frontend/components/ChangePasswordCard";
+import {
+  MentorshipCalendar,
+  type CalendarEventItem,
+} from "@/frontend/components/MentorshipCalendar";
 import { Toast } from "@/frontend/components/Toast";
+import { buildGoogleCalendarUrl } from "@/backend/lib/calendar";
 import { createClient } from "@/backend/supabase/client";
 import { prepareSubmissionFile } from "@/frontend/lib/image-compress";
 import {
   GROWTH_LEVELS,
   MOCK_ACHIEVEMENTS,
   MOCK_MESSAGES,
+  MOCK_RESOURCES,
   MOCK_SESSIONS,
   MOCK_STUDENTS,
   MOCK_TASKS,
   type AchievementItem,
   type ChatMessage,
+  type ResourceItem,
   type SessionItem,
   type TaskItem,
 } from "@/frontend/lib/mock-data";
 
 interface StudentDashboardClientProps {
   currentUserId?: string;
+  studentProfileId?: string;
   mentorUserId?: string;
   mentorName?: string;
   studentName?: string;
@@ -47,6 +61,7 @@ interface StudentDashboardClientProps {
   initialSessions?: SessionItem[];
   initialMessages?: ChatMessage[];
   initialAchievements?: AchievementItem[];
+  initialResources?: ResourceItem[];
   previewMode?: boolean;
 }
 
@@ -59,6 +74,7 @@ const STATUS_BADGE: Record<string, string> = {
 
 export function StudentDashboardClient({
   currentUserId,
+  studentProfileId,
   mentorUserId,
   mentorName,
   studentName,
@@ -70,6 +86,7 @@ export function StudentDashboardClient({
   initialSessions,
   initialMessages,
   initialAchievements,
+  initialResources,
   previewMode = false,
 }: StudentDashboardClientProps) {
   const defaultStudent = MOCK_STUDENTS[0];
@@ -81,13 +98,26 @@ export function StudentDashboardClient({
   const displayMentorName = mentorName || (previewMode ? "Aarav Sharma" : "Primary Mentor");
 
   const [activeTab, setActiveTab] = useState("overview");
+  const [sessionView, setSessionView] = useState<"calendar" | "list">("calendar");
   const [tasks, setTasks] = useState<TaskItem[]>(
     previewMode ? MOCK_TASKS.filter((t) => t.studentId === "s-1") : (initialTasks ?? [])
   );
-  const sessions: SessionItem[] = previewMode ? MOCK_SESSIONS : (initialSessions ?? []);
+  const sessions: SessionItem[] = useMemo(
+    () => (previewMode ? MOCK_SESSIONS : (initialSessions ?? [])),
+    [previewMode, initialSessions]
+  );
   const achievements: AchievementItem[] = previewMode
     ? MOCK_ACHIEVEMENTS
     : (initialAchievements ?? []);
+  const resources: ResourceItem[] = previewMode
+    ? MOCK_RESOURCES
+    : (initialResources ?? []);
+  const [growthView, setGrowthView] = useState<"progress" | "resources">("progress");
+  const [checkinMood, setCheckinMood] = useState<"confident" | "okay" | "stuck">("confident");
+  const [checkinHours, setCheckinHours] = useState("10");
+  const [checkinNote, setCheckinNote] = useState("");
+  const [checkinSaving, setCheckinSaving] = useState(false);
+  const [checkinDone, setCheckinDone] = useState(false);
   const [taskFilter, setTaskFilter] = useState<"all" | "assigned" | "submitted" | "reviewed">("all");
   const [selectedTask, setSelectedTask] = useState<TaskItem | null>(null);
   const [reflection, setReflection] = useState("");
@@ -106,7 +136,79 @@ export function StudentDashboardClient({
   const [toast, setToast] = useState<string | null>(null);
   const [countdownText, setCountdownText] = useState<string>("Due soon");
 
+  useEffect(() => {
+    if (previewMode || !currentUserId) return;
+    const supabase = createClient();
+    const channel = supabase
+      .channel(`student-messages-${currentUserId}`)
+      .on(
+        "postgres_changes",
+        {
+          event: "INSERT",
+          schema: "public",
+          table: "messages",
+          filter: `receiver_id=eq.${currentUserId}`,
+        },
+        (payload) => {
+          const row = payload.new as {
+            id: string;
+            content: string;
+            sent_at: string;
+          };
+          setMessages((prev) => {
+            if (prev.some((m) => m.id === row.id)) return prev;
+            return [
+              ...prev,
+              {
+                id: row.id,
+                senderRole: "mentor",
+                senderName: displayMentorName,
+                partnerId: "s-1",
+                partnerName: displayName,
+                content: row.content,
+                timeLabel: new Date(row.sent_at).toLocaleTimeString([], {
+                  hour: "2-digit",
+                  minute: "2-digit",
+                }),
+              },
+            ];
+          });
+          setToast(`New message from ${displayMentorName}`);
+        }
+      )
+      .subscribe();
+
+    return () => {
+      void supabase.removeChannel(channel);
+    };
+  }, [previewMode, currentUserId, displayMentorName, displayName]);
+
   const activeTask = tasks.find((t) => t.status === "assigned");
+  const calendarEvents: CalendarEventItem[] = useMemo(() => {
+    const sessionEvents: CalendarEventItem[] = sessions
+      .filter((s) => Boolean(s.scheduledIso))
+      .map((s) => ({
+        id: s.id,
+        title: s.title,
+        description: s.description,
+        isoDate: s.scheduledIso!,
+        kind: s.sessionType,
+        timeLabel: s.scheduledLabel,
+        mentorName: s.mentorName,
+        meetingLink: s.meetingLink,
+      }));
+    const taskEvents: CalendarEventItem[] = tasks
+      .filter((t) => t.status === "assigned" || t.status === "overdue")
+      .map((t) => ({
+        id: t.id,
+        title: `Deadline: ${t.title}`,
+        description: t.description,
+        isoDate: t.deadlineIso,
+        kind: "task",
+        timeLabel: t.dueLabel,
+      }));
+    return [...sessionEvents, ...taskEvents];
+  }, [sessions, tasks]);
 
   useEffect(() => {
     if (!toast) return;
@@ -262,6 +364,35 @@ export function StudentDashboardClient({
       setToast("Progress submitted! Your mentor will review within 8 hours.");
     } finally {
       setSubmittingTask(false);
+    }
+  }
+
+  async function handleWeeklyCheckin(e: FormEvent) {
+    e.preventDefault();
+    setCheckinSaving(true);
+    try {
+      if (!previewMode) {
+        if (!studentProfileId) {
+          setToast("Student profile missing.");
+          return;
+        }
+        const supabase = createClient();
+        const { error } = await supabase.from("weekly_checkins").insert({
+          student_id: studentProfileId,
+          mood: checkinMood,
+          hours_studied: Number(checkinHours) || 0,
+          note: checkinNote.trim(),
+        });
+        if (error) {
+          setToast(error.message);
+          return;
+        }
+      }
+      setCheckinDone(true);
+      setCheckinNote("");
+      setToast("Weekly check-in shared with your mentor!");
+    } finally {
+      setCheckinSaving(false);
     }
   }
 
@@ -458,25 +589,123 @@ export function StudentDashboardClient({
                 )}
               </div>
               {nextSession && (
-                <div className="mt-6">
-                  <a
-                    href={nextSession.startsInMinutes <= 10 ? nextSession.meetingLink : undefined}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className={`w-full inline-flex items-center justify-center rounded-xl px-5 py-3 text-sm font-bold transition ${
-                      nextSession.startsInMinutes <= 10
-                        ? "bg-[#03AED2] text-zinc-950 hover:brightness-110"
-                        : "bg-white/5 text-zinc-500 border border-white/10 pointer-events-none"
-                    }`}
+                <div className="mt-6 flex flex-col gap-2.5">
+                  <Link
+                    href={`/call/${nextSession.id}`}
+                    className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-[linear-gradient(135deg,#F45B26_0%,#D12052_100%)] px-5 py-3 text-sm font-bold text-white hover:brightness-110 transition"
                   >
+                    <Video className="h-4 w-4" />
                     {nextSession.startsInMinutes <= 10
-                      ? `Join Session (Starts in ${Math.max(0, nextSession.startsInMinutes)} min)`
-                      : "Join opens 10 min before"}
-                  </a>
+                      ? `Join Video Call (${Math.max(0, nextSession.startsInMinutes)}m)`
+                      : "Open Video Call Room"}
+                  </Link>
+                  {nextSession.scheduledIso && (
+                    <a
+                      href={buildGoogleCalendarUrl({
+                        id: nextSession.id,
+                        title: nextSession.title,
+                        description: nextSession.description,
+                        startIso: nextSession.scheduledIso,
+                        location: nextSession.meetingLink,
+                      })}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="w-full inline-flex items-center justify-center gap-2 rounded-xl border border-white/15 bg-white/5 px-4 py-2.5 text-xs font-bold text-zinc-200 hover:bg-white/10 transition"
+                    >
+                      <CalendarPlus className="h-3.5 w-3.5 text-[#F8DE22]" />
+                      Add to Google Calendar
+                    </a>
+                  )}
                 </div>
               )}
             </div>
           </div>
+
+          {/* Weekly Check-In Card */}
+          <form
+            onSubmit={handleWeeklyCheckin}
+            className="glass-panel rounded-3xl p-6 border border-white/10 space-y-4"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <p className="text-xs font-bold uppercase tracking-widest text-[#F45B26]">
+                  Weekly Check-In
+                </p>
+                <h3 className="text-lg font-extrabold text-white mt-0.5">
+                  How is your week going?
+                </h3>
+              </div>
+              {checkinDone && (
+                <span className="rounded-full bg-emerald-500/15 border border-emerald-500/30 px-3 py-1 text-[11px] font-bold text-emerald-300">
+                  Logged ✓
+                </span>
+              )}
+            </div>
+
+            <div className="flex flex-wrap gap-2">
+              {(
+                [
+                  { id: "confident", label: "Confident", color: "#03AED2" },
+                  { id: "okay", label: "Doing Okay", color: "#F8DE22" },
+                  { id: "stuck", label: "Feeling Stuck", color: "#D12052" },
+                ] as const
+              ).map((item) => {
+                const selected = checkinMood === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => setCheckinMood(item.id)}
+                    className={`rounded-full border px-4 py-1.5 text-xs font-bold transition cursor-pointer ${
+                      selected
+                        ? "text-zinc-950"
+                        : "bg-white/5 border-white/10 text-zinc-300 hover:bg-white/10"
+                    }`}
+                    style={
+                      selected
+                        ? { backgroundColor: item.color, borderColor: item.color }
+                        : undefined
+                    }
+                  >
+                    {item.label}
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-12 gap-3">
+              <div className="sm:col-span-3">
+                <input
+                  type="number"
+                  min={0}
+                  max={100}
+                  step="0.5"
+                  value={checkinHours}
+                  onChange={(e) => setCheckinHours(e.target.value)}
+                  placeholder="Hours"
+                  aria-label="Hours studied this week"
+                  className="w-full rounded-xl bg-zinc-950 border border-white/10 px-3.5 py-2.5 text-base sm:text-sm text-white"
+                />
+                <span className="text-[10px] text-zinc-500 mt-1 block">Hours studied</span>
+              </div>
+              <div className="sm:col-span-9 flex flex-col sm:flex-row gap-2.5">
+                <input
+                  type="text"
+                  value={checkinNote}
+                  onChange={(e) => setCheckinNote(e.target.value)}
+                  placeholder="Any win or blocker to share with your mentor?"
+                  className="flex-1 rounded-xl bg-zinc-950 border border-white/10 px-4 py-2.5 text-base sm:text-sm text-white placeholder:text-zinc-600 h-fit"
+                />
+                <button
+                  type="submit"
+                  disabled={checkinSaving}
+                  className="h-fit shrink-0 rounded-xl bg-[linear-gradient(135deg,#F45B26_0%,#D12052_100%)] px-5 py-2.5 text-sm font-bold text-white disabled:opacity-60 cursor-pointer"
+                >
+                  {checkinSaving ? "Saving..." : "Log Check-In"}
+                </button>
+              </div>
+            </div>
+          </form>
 
           {/* Growth Timeline */}
           <section className="glass-panel rounded-3xl p-6 border border-white/10">
@@ -572,37 +801,80 @@ export function StudentDashboardClient({
       )}
 
       {activeTab === "sessions" && (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-          {sessions.length === 0 ? (
-            <div className="glass-panel rounded-2xl p-8 text-sm text-zinc-400 md:col-span-2">
-              No sessions scheduled yet.
-            </div>
-          ) : (
-            sessions.map((session) => (
-            <div key={session.id} className="glass-panel rounded-2xl p-6 border border-white/10">
-              <div className="flex items-center justify-between gap-2 mb-3">
-                <span className="rounded-full bg-[#F8DE22]/15 text-[#F8DE22] border border-[#F8DE22]/30 px-2.5 py-0.5 text-[11px] font-bold uppercase">
-                  {session.sessionType}
-                </span>
-                <span className="text-xs text-zinc-400">{session.scheduledLabel}</span>
-              </div>
-              <h3 className="text-lg font-extrabold text-white">{session.title}</h3>
-              <p className="text-sm text-zinc-400 mt-2">{session.description}</p>
-              <p className="text-xs text-zinc-500 mt-3">Host: {session.mentorName}</p>
-              <a
-                href={session.startsInMinutes <= 10 ? session.meetingLink : undefined}
-                target="_blank"
-                rel="noopener noreferrer"
-                className={`mt-5 w-full inline-flex items-center justify-center rounded-xl py-2.5 text-sm font-bold transition ${
-                  session.startsInMinutes <= 10
-                    ? "bg-[#03AED2] text-zinc-950"
-                    : "bg-white/5 text-zinc-500 border border-white/10 pointer-events-none"
+        <div className="space-y-5">
+          <div className="flex items-center gap-2">
+            {(["calendar", "list"] as const).map((view) => (
+              <button
+                key={view}
+                type="button"
+                onClick={() => setSessionView(view)}
+                className={`rounded-full px-4 py-2 text-xs font-bold capitalize border transition cursor-pointer ${
+                  sessionView === view
+                    ? "bg-[#03AED2] text-zinc-950 border-[#03AED2]"
+                    : "bg-white/5 text-zinc-400 border-white/10 hover:text-white"
                 }`}
               >
-                {session.startsInMinutes <= 10 ? "Join Now" : "Opens 10 min before"}
-              </a>
+                {view === "calendar" ? "Calendar View" : "List View"}
+              </button>
+            ))}
+          </div>
+
+          {sessionView === "calendar" ? (
+            <MentorshipCalendar
+              events={calendarEvents}
+              onEventToast={(msg) => setToast(msg)}
+            />
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+              {sessions.length === 0 ? (
+                <div className="glass-panel rounded-2xl p-8 text-sm text-zinc-400 md:col-span-2">
+                  No sessions scheduled yet.
+                </div>
+              ) : (
+                sessions.map((session) => (
+                  <div key={session.id} className="glass-panel rounded-2xl p-6 border border-white/10 flex flex-col justify-between">
+                    <div>
+                      <div className="flex items-center justify-between gap-2 mb-3">
+                        <span className="rounded-full bg-[#F8DE22]/15 text-[#F8DE22] border border-[#F8DE22]/30 px-2.5 py-0.5 text-[11px] font-bold uppercase">
+                          {session.sessionType}
+                        </span>
+                        <span className="text-xs text-zinc-400">{session.scheduledLabel}</span>
+                      </div>
+                      <h3 className="text-lg font-extrabold text-white">{session.title}</h3>
+                      <p className="text-sm text-zinc-400 mt-2">{session.description}</p>
+                      <p className="text-xs text-zinc-500 mt-3">Host: {session.mentorName}</p>
+                    </div>
+                    <div className="mt-5 flex flex-wrap gap-2">
+                      <Link
+                        href={`/call/${session.id}`}
+                        className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-xl bg-[linear-gradient(135deg,#F45B26_0%,#D12052_100%)] py-2.5 px-4 text-xs font-bold text-white hover:brightness-110"
+                      >
+                        <Video className="h-3.5 w-3.5" />
+                        Join Video Call
+                      </Link>
+                      {session.scheduledIso && (
+                        <a
+                          href={buildGoogleCalendarUrl({
+                            id: session.id,
+                            title: session.title,
+                            description: session.description,
+                            startIso: session.scheduledIso,
+                            location: session.meetingLink,
+                          })}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-white/15 bg-white/5 px-3 py-2.5 text-xs font-semibold text-zinc-200 hover:bg-white/10"
+                        >
+                          <CalendarPlus className="h-3.5 w-3.5 text-[#F8DE22]" />
+                          Calendar
+                        </a>
+                      )}
+                    </div>
+                  </div>
+                ))
+              )}
             </div>
-          )))}
+          )}
         </div>
       )}
 
@@ -632,15 +904,31 @@ export function StudentDashboardClient({
                   >
                     {msg.content}
                   </div>
-                  <span className="text-[10px] text-zinc-500 mt-1">{msg.timeLabel}</span>
+                  <span className="text-[10px] text-zinc-500 mt-1 inline-flex items-center gap-1">
+                    {msg.timeLabel}
+                    {isMine && <CheckCheck className="h-3 w-3 text-[#03AED2]" />}
+                  </span>
                 </div>
               );
             })}
           </div>
 
+          <div className="px-4 pt-2.5 pb-1 border-t border-white/5 flex gap-2 overflow-x-auto">
+            {["Task done!", "Need 1 day extension", "Available at 6 PM", "Can we call today?"].map((chip) => (
+              <button
+                key={chip}
+                type="button"
+                onClick={() => setDraft(chip)}
+                className="shrink-0 rounded-full border border-white/10 bg-white/5 px-3 py-1 text-[11px] font-semibold text-zinc-300 hover:border-[#03AED2] hover:text-white cursor-pointer"
+              >
+                {chip}
+              </button>
+            ))}
+          </div>
+
           <form
             onSubmit={handleSendMessage}
-            className="p-4 border-t border-white/10 flex items-center gap-3"
+            className="p-3 sm:p-4 flex items-center gap-3"
           >
             <input
               type="text"
@@ -663,6 +951,62 @@ export function StudentDashboardClient({
 
       {activeTab === "growth" && (
         <div className="space-y-6">
+          <div className="flex items-center gap-2">
+            {(["progress", "resources"] as const).map((view) => (
+              <button
+                key={view}
+                type="button"
+                onClick={() => setGrowthView(view)}
+                className={`rounded-full px-4 py-2 text-xs font-bold border transition cursor-pointer ${
+                  growthView === view
+                    ? "bg-[#F8DE22] text-zinc-950 border-[#F8DE22]"
+                    : "bg-white/5 text-zinc-400 border-white/10 hover:text-white"
+                }`}
+              >
+                {view === "progress" ? "Progress & Badges" : `Resource Library (${resources.length})`}
+              </button>
+            ))}
+          </div>
+
+          {growthView === "resources" ? (
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+              {resources.length === 0 ? (
+                <div className="glass-panel rounded-2xl p-8 text-sm text-zinc-400 md:col-span-3">
+                  No resources shared by your mentor yet.
+                </div>
+              ) : (
+                resources.map((res) => (
+                  <a
+                    key={res.id}
+                    href={res.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="glass-panel rounded-2xl p-5 border border-white/10 hover:border-[#03AED2]/50 transition flex flex-col justify-between gap-3 group"
+                  >
+                    <div>
+                      <div className="flex items-center justify-between gap-2 mb-2.5">
+                        <span className="rounded-full bg-[#03AED2]/15 border border-[#03AED2]/30 px-2.5 py-0.5 text-[10px] font-bold uppercase text-[#03AED2]">
+                          {res.kind}
+                        </span>
+                        <ExternalLink className="h-3.5 w-3.5 text-zinc-500 group-hover:text-[#03AED2]" />
+                      </div>
+                      <h4 className="font-bold text-white text-sm leading-snug flex items-start gap-2">
+                        <BookOpen className="h-4 w-4 text-[#F8DE22] shrink-0 mt-0.5" />
+                        <span>{res.title}</span>
+                      </h4>
+                      <p className="text-xs text-zinc-400 mt-1.5 leading-relaxed">
+                        {res.description}
+                      </p>
+                    </div>
+                    <span className="text-[11px] font-semibold text-zinc-500">
+                      {res.category}
+                    </span>
+                  </a>
+                ))
+              )}
+            </div>
+          ) : (
+            <>
           <div className="glass-panel rounded-3xl p-6 border border-white/10">
             <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
               <div>
@@ -730,6 +1074,8 @@ export function StudentDashboardClient({
               ))}
             </div>
           </section>
+            </>
+          )}
         </div>
       )}
 

@@ -1,9 +1,13 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
+import Link from "next/link";
 import {
   AlertTriangle,
+  BookOpen,
   Calendar,
+  CalendarPlus,
+  CheckCheck,
   CheckCircle2,
   ClipboardCheck,
   Home,
@@ -11,24 +15,40 @@ import {
   Plus,
   Send,
   Settings,
+  StickyNote,
   Users,
+  Video,
   X,
 } from "lucide-react";
 import { DashboardShell, type NavItem } from "@/frontend/components/DashboardShell";
 import { ChangePasswordCard } from "@/frontend/components/ChangePasswordCard";
+import {
+  MentorshipCalendar,
+  type CalendarEventItem,
+} from "@/frontend/components/MentorshipCalendar";
 import { Toast } from "@/frontend/components/Toast";
 import { createClient } from "@/backend/supabase/client";
 import {
+  buildGoogleCalendarUrl,
+  buildJitsiRoomUrl,
+} from "@/backend/lib/calendar";
+import {
+  MOCK_MENTOR_NOTES,
   MOCK_MENTORS,
   MOCK_MESSAGES,
+  MOCK_RESOURCES,
   MOCK_SESSIONS,
   MOCK_STUDENTS,
   MOCK_TASKS,
+  MOCK_WEEKLY_CHECKINS,
   TASK_TEMPLATES,
   type ChatMessage,
+  type MentorNoteItem,
+  type ResourceItem,
   type SessionItem,
   type StudentSummary,
   type TaskItem,
+  type WeeklyCheckinItem,
 } from "@/frontend/lib/mock-data";
 
 interface MentorDashboardClientProps {
@@ -39,6 +59,9 @@ interface MentorDashboardClientProps {
   initialTasks?: TaskItem[];
   initialSessions?: SessionItem[];
   initialMessages?: ChatMessage[];
+  initialNotes?: MentorNoteItem[];
+  initialCheckins?: WeeklyCheckinItem[];
+  initialResources?: ResourceItem[];
   previewMode?: boolean;
 }
 
@@ -50,12 +73,19 @@ export function MentorDashboardClient({
   initialTasks,
   initialSessions,
   initialMessages,
+  initialNotes,
+  initialCheckins,
+  initialResources,
   previewMode = false,
 }: MentorDashboardClientProps) {
   const displayName = mentorName || (previewMode ? MOCK_MENTORS[0].fullName : "Mentor");
-  const students: StudentSummary[] = previewMode
-    ? MOCK_STUDENTS.filter((s) => s.assignedMentorId === "m-1")
-    : (initialStudents ?? []);
+  const students: StudentSummary[] = useMemo(
+    () =>
+      previewMode
+        ? MOCK_STUDENTS.filter((s) => s.assignedMentorId === "m-1")
+        : (initialStudents ?? []),
+    [previewMode, initialStudents]
+  );
 
   const [activeTab, setActiveTab] = useState("queue");
   const [tasks, setTasks] = useState<TaskItem[]>(
@@ -64,6 +94,24 @@ export function MentorDashboardClient({
   const [sessions, setSessions] = useState<SessionItem[]>(
     previewMode ? MOCK_SESSIONS : (initialSessions ?? [])
   );
+  const [notes, setNotes] = useState<MentorNoteItem[]>(
+    previewMode ? MOCK_MENTOR_NOTES : (initialNotes ?? [])
+  );
+  const checkins: WeeklyCheckinItem[] = previewMode
+    ? MOCK_WEEKLY_CHECKINS
+    : (initialCheckins ?? []);
+  const [resources, setResources] = useState<ResourceItem[]>(
+    previewMode ? MOCK_RESOURCES : (initialResources ?? [])
+  );
+  const [studentsSubView, setStudentsSubView] = useState<"roster" | "resources">("roster");
+  const [noteStudent, setNoteStudent] = useState<StudentSummary | null>(null);
+  const [newNoteText, setNewNoteText] = useState("");
+  const [resTitle, setResTitle] = useState("");
+  const [resUrl, setResUrl] = useState("");
+  const [resKind, setResKind] = useState<ResourceItem["kind"]>("video");
+  const [resCategory, setResCategory] = useState("Communication");
+  const [resDesc, setResDesc] = useState("");
+  const [attendanceMap, setAttendanceMap] = useState<Record<string, boolean>>({});
 
   // Review modal state
   const [reviewTask, setReviewTask] = useState<TaskItem | null>(null);
@@ -79,10 +127,13 @@ export function MentorDashboardClient({
   const [assignSubmitting, setAssignSubmitting] = useState(false);
 
   // Session form state
+  const [sessionView, setSessionView] = useState<"calendar" | "list">("calendar");
   const [sessionTitle, setSessionTitle] = useState("");
   const [sessionType, setSessionType] = useState<"1on1" | "group">("1on1");
+  const [useBuiltInCall, setUseBuiltInCall] = useState(true);
   const [sessionLink, setSessionLink] = useState("");
-  const [sessionWhen, setSessionWhen] = useState("");
+  const [sessionDateTime, setSessionDateTime] = useState("");
+  const [overlapWarning, setOverlapWarning] = useState<string | null>(null);
 
   // Chat state
   const [selectedStudentId, setSelectedStudentId] = useState(students[0]?.id ?? "");
@@ -91,6 +142,56 @@ export function MentorDashboardClient({
   );
   const [draft, setDraft] = useState("");
   const [toast, setToast] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (previewMode || !currentUserId) return;
+    const supabase = createClient();
+    const channel = supabase
+      .channel(`mentor-messages-${currentUserId}`)
+      .on(
+        "postgres_changes",
+        {
+          event: "INSERT",
+          schema: "public",
+          table: "messages",
+          filter: `receiver_id=eq.${currentUserId}`,
+        },
+        (payload) => {
+          const row = payload.new as {
+            id: string;
+            sender_id: string;
+            content: string;
+            sent_at: string;
+          };
+          const sender = students.find((s) => s.userId === row.sender_id);
+          if (!sender) return;
+          setMessages((prev) => {
+            if (prev.some((m) => m.id === row.id)) return prev;
+            return [
+              ...prev,
+              {
+                id: row.id,
+                senderRole: "student",
+                senderName: sender.fullName,
+                partnerId: sender.id,
+                partnerName: sender.fullName,
+                content: row.content,
+                timeLabel: new Date(row.sent_at).toLocaleTimeString([], {
+                  hour: "2-digit",
+                  minute: "2-digit",
+                }),
+              },
+            ];
+          });
+          setToast(`New message from ${sender.fullName}`);
+        }
+      )
+      .subscribe();
+
+    return () => {
+      void supabase.removeChannel(channel);
+    };
+  }, [previewMode, currentUserId, students]);
 
   useEffect(() => {
     if (!toast) return;
@@ -124,6 +225,113 @@ export function MentorDashboardClient({
     { id: "chat", label: "Chat", icon: MessageSquare },
     { id: "settings", label: "Account", icon: Settings },
   ];
+
+  async function handleSaveMentorNote(e: FormEvent) {
+    e.preventDefault();
+    if (!noteStudent || !newNoteText.trim()) return;
+
+    let createdId = `note-${Date.now()}`;
+    if (!previewMode) {
+      if (!mentorId) {
+        setToast("Mentor profile missing.");
+        return;
+      }
+      const supabase = createClient();
+      const { data, error } = await supabase
+        .from("mentor_notes")
+        .insert({
+          student_id: noteStudent.id,
+          mentor_id: mentorId,
+          note: newNoteText.trim(),
+        })
+        .select("id")
+        .single();
+      if (error || !data) {
+        setToast(error?.message ?? "Failed to save note.");
+        return;
+      }
+      createdId = data.id;
+    }
+
+    setNotes((prev) => [
+      {
+        id: createdId,
+        studentId: noteStudent.id,
+        note: newNoteText.trim(),
+        createdLabel: "Just now",
+      },
+      ...prev,
+    ]);
+    setNewNoteText("");
+    setToast("Private note saved.");
+  }
+
+  async function handleAddResource(e: FormEvent) {
+    e.preventDefault();
+    if (!resTitle.trim() || !resUrl.trim()) return;
+
+    let createdId = `res-${Date.now()}`;
+    if (!previewMode) {
+      if (!mentorId) {
+        setToast("Mentor profile missing.");
+        return;
+      }
+      const supabase = createClient();
+      const { data, error } = await supabase
+        .from("resources")
+        .insert({
+          created_by_mentor: mentorId,
+          title: resTitle.trim(),
+          description: resDesc.trim(),
+          url: resUrl.trim(),
+          kind: resKind,
+          category: resCategory,
+        })
+        .select("id")
+        .single();
+      if (error || !data) {
+        setToast(error?.message ?? "Could not share resource.");
+        return;
+      }
+      createdId = data.id;
+    }
+
+    setResources((prev) => [
+      {
+        id: createdId,
+        title: resTitle.trim(),
+        description: resDesc.trim(),
+        url: resUrl.trim(),
+        kind: resKind,
+        category: resCategory,
+      },
+      ...prev,
+    ]);
+    setResTitle("");
+    setResUrl("");
+    setResDesc("");
+    setToast("Resource shared with students.");
+  }
+
+  async function handleToggleAttendance(sessionId: string, studentId: string) {
+    const key = `${sessionId}:${studentId}`;
+    const nextVal = !attendanceMap[key];
+
+    if (!previewMode) {
+      const res = await fetch("/api/mentor/attendance", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ sessionId, studentId, attended: nextVal }),
+      });
+      if (!res.ok) {
+        setToast("Could not update attendance.");
+        return;
+      }
+    }
+
+    setAttendanceMap((prev) => ({ ...prev, [key]: nextVal }));
+    setToast(nextVal ? "Marked Present." : "Marked Absent.");
+  }
 
   async function handleReviewSubmit(e: FormEvent) {
     e.preventDefault();
@@ -249,10 +457,33 @@ export function MentorDashboardClient({
 
   async function handleCreateSession(e: FormEvent) {
     e.preventDefault();
-    if (!sessionTitle.trim() || !sessionLink.trim()) return;
+    setOverlapWarning(null);
+    if (!sessionTitle.trim()) return;
+    if (!useBuiltInCall && !sessionLink.trim()) return;
 
-    const scheduledAt = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
+    const chosenDate = sessionDateTime ? new Date(sessionDateTime) : new Date(Date.now() + 24 * 60 * 60 * 1000);
+    const scheduledAt = chosenDate.toISOString();
+    const scheduledLabel = chosenDate.toLocaleString(undefined, {
+      weekday: "short",
+      day: "numeric",
+      month: "short",
+      hour: "2-digit",
+      minute: "2-digit",
+    });
+
+    // Overlap check: warn if another session is within +/- 45 minutes.
+    const conflict = sessions.find((s) => {
+      if (!s.scheduledIso) return false;
+      const diffMins = Math.abs(new Date(s.scheduledIso).getTime() - chosenDate.getTime()) / (1000 * 60);
+      return diffMins < 45;
+    });
+    if (conflict) {
+      setOverlapWarning(`Schedule conflict: "${conflict.title}" is within 45 minutes of this slot.`);
+      return;
+    }
+
     let createdId = `ses-${Date.now()}`;
+    const resolvedLink = useBuiltInCall ? buildJitsiRoomUrl(createdId) : sessionLink.trim();
 
     if (!previewMode) {
       if (!mentorId) {
@@ -265,9 +496,9 @@ export function MentorDashboardClient({
         .insert({
           mentor_id: mentorId,
           title: sessionTitle.trim(),
-          description: sessionWhen.trim() || "Scheduled mentorship session.",
+          description: "Scheduled mentorship session.",
           session_type: sessionType,
-          meeting_link: sessionLink.trim(),
+          meeting_link: resolvedLink,
           scheduled_at: scheduledAt,
         })
         .select("id")
@@ -287,15 +518,16 @@ export function MentorDashboardClient({
         description: "Scheduled mentorship session.",
         sessionType,
         mentorName: displayName,
-        scheduledLabel: sessionWhen.trim() || "Upcoming",
-        startsInMinutes: 1440,
-        meetingLink: sessionLink.trim(),
+        scheduledLabel,
+        scheduledIso: scheduledAt,
+        startsInMinutes: Math.round((chosenDate.getTime() - Date.now()) / (1000 * 60)),
+        meetingLink: useBuiltInCall ? buildJitsiRoomUrl(createdId) : sessionLink.trim(),
       },
       ...prev,
     ]);
     setSessionTitle("");
     setSessionLink("");
-    setSessionWhen("");
+    setSessionDateTime("");
     setToast("Session scheduled successfully.");
   }
 
@@ -339,6 +571,33 @@ export function MentorDashboardClient({
   }
 
   const activeThread = messages.filter((m) => m.partnerId === selectedStudentId);
+  const mentorCalendarEvents: CalendarEventItem[] = useMemo(
+    () => [
+      ...sessions
+        .filter((s) => Boolean(s.scheduledIso))
+        .map((s) => ({
+          id: s.id,
+          title: s.title,
+          description: s.description,
+          isoDate: s.scheduledIso!,
+          kind: s.sessionType,
+          timeLabel: s.scheduledLabel,
+          mentorName: s.mentorName,
+          meetingLink: s.meetingLink,
+        })),
+      ...tasks
+        .filter((t) => t.status === "assigned")
+        .map((t) => ({
+          id: t.id,
+          title: `Due (${t.studentName}): ${t.title}`,
+          description: t.description,
+          isoDate: t.deadlineIso,
+          kind: "task" as const,
+          timeLabel: t.dueLabel,
+        })),
+    ],
+    [sessions, tasks]
+  );
 
   return (
     <DashboardShell
@@ -434,61 +693,225 @@ export function MentorDashboardClient({
               </div>
             )}
           </section>
+
+          {/* Student Weekly Check-Ins Feed */}
+          <section className="space-y-3">
+            <h2 className="text-lg font-extrabold text-white">
+              Weekly Student Check-Ins
+            </h2>
+            {checkins.length === 0 ? (
+              <div className="glass-panel rounded-2xl p-6 text-sm text-zinc-400">
+                No check-ins logged yet this week.
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {checkins.map((c) => {
+                  const isStuck = c.mood === "stuck";
+                  return (
+                    <div
+                      key={c.id}
+                      className={`rounded-2xl border p-4 space-y-1.5 ${
+                        isStuck
+                          ? "border-[#D12052]/45 bg-[#D12052]/10"
+                          : "glass-panel border-white/10"
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-bold text-white text-sm">
+                          {c.studentName}
+                        </span>
+                        <span
+                          className={`rounded-full px-2.5 py-0.5 text-[10px] font-black uppercase ${
+                            c.mood === "confident"
+                              ? "bg-[#03AED2]/20 text-[#03AED2]"
+                              : c.mood === "okay"
+                              ? "bg-[#F8DE22]/20 text-[#F8DE22]"
+                              : "bg-[#D12052] text-white"
+                          }`}
+                        >
+                          {c.mood}
+                        </span>
+                      </div>
+                      <p className="text-xs text-zinc-300">{c.note || "No note added."}</p>
+                      <p className="text-[10px] text-zinc-500">
+                        {c.hoursStudied} hrs studied • {c.createdLabel}
+                      </p>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </section>
         </div>
       )}
 
       {activeTab === "students" && (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-          {students.map((student) => (
-            <div
-              key={student.id}
-              className="glass-panel rounded-2xl p-6 border border-white/10 flex flex-col justify-between"
-            >
-              <div>
-                <div className="flex items-start justify-between gap-2">
-                  <div>
-                    <h3 className="text-lg font-extrabold text-white">
-                      {student.fullName}
-                    </h3>
-                    <p className="text-xs text-zinc-400">
-                      Class {student.classLevel} • {student.city}
-                    </p>
-                  </div>
-                  <span className="rounded-full bg-[#F8DE22]/15 border border-[#F8DE22]/30 px-2.5 py-0.5 text-[11px] font-bold text-[#F8DE22]">
-                    {student.growthLevel}
-                  </span>
-                </div>
-
-                <div className="mt-4 grid grid-cols-2 gap-3 text-xs">
-                  <div className="rounded-xl bg-white/[0.03] border border-white/5 p-3">
-                    <p className="text-zinc-500">Consistency</p>
-                    <p className="font-black text-[#03AED2] text-base mt-0.5">
-                      {student.consistencyScore}
-                    </p>
-                  </div>
-                  <div className="rounded-xl bg-white/[0.03] border border-white/5 p-3">
-                    <p className="text-zinc-500">Last Active</p>
-                    <p className="font-bold text-zinc-200 mt-1">
-                      {student.lastActive}
-                    </p>
-                  </div>
-                </div>
-              </div>
-
+        <div className="space-y-5">
+          <div className="flex items-center gap-2">
+            {(["roster", "resources"] as const).map((view) => (
               <button
+                key={view}
                 type="button"
-                onClick={() => {
-                  setAssignStudent(student);
-                  setTaskTitle("");
-                  setTaskDesc("");
-                }}
-                className="mt-5 w-full inline-flex items-center justify-center gap-2 rounded-xl bg-white/10 hover:bg-white/15 border border-white/10 py-2.5 text-sm font-bold text-white transition cursor-pointer"
+                onClick={() => setStudentsSubView(view)}
+                className={`rounded-full px-4 py-2 text-xs font-bold border transition cursor-pointer ${
+                  studentsSubView === view
+                    ? "bg-[#F45B26] text-white border-[#F45B26]"
+                    : "bg-white/5 text-zinc-400 border-white/10 hover:text-white"
+                }`}
               >
-                <Plus className="h-4 w-4 text-[#F45B26]" />
-                Assign Task
+                {view === "roster" ? `My Students (${students.length})` : `Resource Library (${resources.length})`}
               </button>
+            ))}
+          </div>
+
+          {studentsSubView === "resources" ? (
+            <div className="space-y-5">
+              <form
+                onSubmit={handleAddResource}
+                className="glass-panel rounded-3xl p-6 border border-white/10 space-y-4"
+              >
+                <h3 className="text-base font-extrabold text-white flex items-center gap-2">
+                  <BookOpen className="h-4 w-4 text-[#F8DE22]" />
+                  Share Resource With Students
+                </h3>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <input
+                    type="text"
+                    required
+                    placeholder="Title (e.g. Career Roadmap 2027)"
+                    value={resTitle}
+                    onChange={(e) => setResTitle(e.target.value)}
+                    className="rounded-xl bg-zinc-950 border border-white/10 px-4 py-2.5 text-base sm:text-sm text-white placeholder:text-zinc-600"
+                  />
+                  <input
+                    type="url"
+                    required
+                    placeholder="https://youtube.com/... or article link"
+                    value={resUrl}
+                    onChange={(e) => setResUrl(e.target.value)}
+                    className="rounded-xl bg-zinc-950 border border-white/10 px-4 py-2.5 text-base sm:text-sm text-white placeholder:text-zinc-600"
+                  />
+                  <select
+                    value={resKind}
+                    onChange={(e) => setResKind(e.target.value as ResourceItem["kind"])}
+                    className="rounded-xl bg-zinc-950 border border-white/10 px-4 py-2.5 text-base sm:text-sm text-white"
+                  >
+                    <option value="video">Video</option>
+                    <option value="roadmap">Roadmap</option>
+                    <option value="article">Article</option>
+                    <option value="pdf">PDF</option>
+                  </select>
+                  <input
+                    type="text"
+                    placeholder="Category (e.g. Communication)"
+                    value={resCategory}
+                    onChange={(e) => setResCategory(e.target.value)}
+                    className="rounded-xl bg-zinc-950 border border-white/10 px-4 py-2.5 text-base sm:text-sm text-white"
+                  />
+                  <input
+                    type="text"
+                    placeholder="Short description..."
+                    value={resDesc}
+                    onChange={(e) => setResDesc(e.target.value)}
+                    className="sm:col-span-2 rounded-xl bg-zinc-950 border border-white/10 px-4 py-2.5 text-base sm:text-sm text-white placeholder:text-zinc-600"
+                  />
+                </div>
+                <button
+                  type="submit"
+                  className="rounded-xl bg-[linear-gradient(135deg,#F45B26_0%,#D12052_100%)] px-5 py-2.5 text-sm font-bold text-white cursor-pointer"
+                >
+                  Share Resource
+                </button>
+              </form>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                {resources.map((res) => (
+                  <a
+                    key={res.id}
+                    href={res.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="glass-panel rounded-2xl p-5 border border-white/10 hover:border-[#F8DE22]/40 transition space-y-2"
+                  >
+                    <span className="inline-block rounded-full bg-[#03AED2]/15 text-[#03AED2] px-2.5 py-0.5 text-[10px] font-bold uppercase">
+                      {res.kind}
+                    </span>
+                    <h4 className="font-bold text-white text-sm">{res.title}</h4>
+                    <p className="text-xs text-zinc-400">{res.description}</p>
+                  </a>
+                ))}
+              </div>
             </div>
-          ))}
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+              {students.map((student) => {
+                const noteCount = notes.filter((n) => n.studentId === student.id).length;
+                return (
+                  <div
+                    key={student.id}
+                    className="glass-panel rounded-2xl p-6 border border-white/10 flex flex-col justify-between"
+                  >
+                    <div>
+                      <div className="flex items-start justify-between gap-2">
+                        <div>
+                          <h3 className="text-lg font-extrabold text-white">
+                            {student.fullName}
+                          </h3>
+                          <p className="text-xs text-zinc-400">
+                            Class {student.classLevel} • {student.city}
+                          </p>
+                        </div>
+                        <span className="rounded-full bg-[#F8DE22]/15 border border-[#F8DE22]/30 px-2.5 py-0.5 text-[11px] font-bold text-[#F8DE22]">
+                          {student.growthLevel}
+                        </span>
+                      </div>
+
+                      <div className="mt-4 grid grid-cols-2 gap-3 text-xs">
+                        <div className="rounded-xl bg-white/[0.03] border border-white/5 p-3">
+                          <p className="text-zinc-500">Consistency</p>
+                          <p className="font-black text-[#03AED2] text-base mt-0.5">
+                            {student.consistencyScore}
+                          </p>
+                        </div>
+                        <div className="rounded-xl bg-white/[0.03] border border-white/5 p-3">
+                          <p className="text-zinc-500">Last Active</p>
+                          <p className="font-bold text-zinc-200 mt-1">
+                            {student.lastActive}
+                          </p>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="mt-5 flex gap-2">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setAssignStudent(student);
+                          setTaskTitle("");
+                          setTaskDesc("");
+                        }}
+                        className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-xl bg-white/10 hover:bg-white/15 border border-white/10 py-2.5 text-xs font-bold text-white transition cursor-pointer"
+                      >
+                        <Plus className="h-3.5 w-3.5 text-[#F45B26]" />
+                        Assign Task
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setNoteStudent(student);
+                          setNewNoteText("");
+                        }}
+                        className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-[#F8DE22]/30 bg-[#F8DE22]/10 px-3 py-2.5 text-xs font-bold text-[#F8DE22] hover:bg-[#F8DE22]/20 transition cursor-pointer"
+                      >
+                        <StickyNote className="h-3.5 w-3.5" />
+                        Notes{noteCount > 0 ? ` (${noteCount})` : ""}
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
         </div>
       )}
 
@@ -498,9 +921,20 @@ export function MentorDashboardClient({
             onSubmit={handleCreateSession}
             className="glass-panel rounded-3xl p-6 border border-white/10 space-y-4"
           >
-            <h2 className="text-lg font-extrabold text-white">
-              Schedule New Session
-            </h2>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-lg font-extrabold text-white">
+                Schedule New Session
+              </h2>
+              <label className="inline-flex items-center gap-2 text-xs font-semibold text-zinc-300 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={useBuiltInCall}
+                  onChange={(e) => setUseBuiltInCall(e.target.checked)}
+                  className="accent-[#F45B26]"
+                />
+                Use built-in OmegaX Video Call (Free)
+              </label>
+            </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <input
                 type="text"
@@ -508,32 +942,47 @@ export function MentorDashboardClient({
                 placeholder="Session title"
                 value={sessionTitle}
                 onChange={(e) => setSessionTitle(e.target.value)}
-                className="rounded-xl bg-zinc-950/90 border border-white/10 px-4 py-2.5 text-sm text-white placeholder:text-zinc-600 focus:outline-none focus:border-[#F45B26]"
+                className="rounded-xl bg-zinc-950/90 border border-white/10 px-4 py-2.5 text-base sm:text-sm text-white placeholder:text-zinc-600 focus:outline-none focus:border-[#F45B26]"
               />
               <select
                 value={sessionType}
                 onChange={(e) => setSessionType(e.target.value as "1on1" | "group")}
-                className="rounded-xl bg-zinc-950/90 border border-white/10 px-4 py-2.5 text-sm text-white focus:outline-none focus:border-[#F45B26]"
+                className="rounded-xl bg-zinc-950/90 border border-white/10 px-4 py-2.5 text-base sm:text-sm text-white focus:outline-none focus:border-[#F45B26]"
               >
                 <option value="1on1">1-on-1 Session</option>
                 <option value="group">Group Workshop</option>
               </select>
               <input
-                type="url"
+                type="datetime-local"
                 required
-                placeholder="Meeting link (Google Meet / Zoom)"
-                value={sessionLink}
-                onChange={(e) => setSessionLink(e.target.value)}
-                className="rounded-xl bg-zinc-950/90 border border-white/10 px-4 py-2.5 text-sm text-white placeholder:text-zinc-600 focus:outline-none focus:border-[#F45B26]"
+                value={sessionDateTime}
+                onChange={(e) => {
+                  setSessionDateTime(e.target.value);
+                  setOverlapWarning(null);
+                }}
+                className="rounded-xl bg-zinc-950/90 border border-white/10 px-4 py-2.5 text-base sm:text-sm text-white focus:outline-none focus:border-[#F45B26]"
               />
-              <input
-                type="text"
-                placeholder="When (e.g. Friday • 6:00 PM)"
-                value={sessionWhen}
-                onChange={(e) => setSessionWhen(e.target.value)}
-                className="rounded-xl bg-zinc-950/90 border border-white/10 px-4 py-2.5 text-sm text-white placeholder:text-zinc-600 focus:outline-none focus:border-[#F45B26]"
-              />
+              {!useBuiltInCall ? (
+                <input
+                  type="url"
+                  required
+                  placeholder="Custom meeting link (Google Meet / Zoom)"
+                  value={sessionLink}
+                  onChange={(e) => setSessionLink(e.target.value)}
+                  className="rounded-xl bg-zinc-950/90 border border-white/10 px-4 py-2.5 text-base sm:text-sm text-white placeholder:text-zinc-600 focus:outline-none focus:border-[#F45B26]"
+                />
+              ) : (
+                <div className="rounded-xl border border-[#03AED2]/25 bg-[#03AED2]/10 px-4 py-2.5 text-xs text-[#03AED2] flex items-center gap-2">
+                  <Video className="h-4 w-4 shrink-0" />
+                  Auto-creates a free private video room inside OmegaX.
+                </div>
+              )}
             </div>
+            {overlapWarning && (
+              <p className="rounded-xl border border-[#D12052]/40 bg-[#D12052]/10 px-4 py-2.5 text-xs text-rose-200">
+                {overlapWarning}
+              </p>
+            )}
             <button
               type="submit"
               className="rounded-xl bg-[linear-gradient(135deg,#F45B26_0%,#D12052_100%)] px-6 py-2.5 text-sm font-bold text-white cursor-pointer"
@@ -542,27 +991,91 @@ export function MentorDashboardClient({
             </button>
           </form>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {sessions.map((session) => (
-              <div key={session.id} className="glass-panel rounded-2xl p-5 border border-white/10">
-                <div className="flex items-center justify-between gap-2 mb-2">
-                  <span className="text-[11px] font-bold uppercase text-[#F8DE22]">
-                    {session.sessionType}
-                  </span>
-                  <span className="text-xs text-zinc-400">{session.scheduledLabel}</span>
-                </div>
-                <h3 className="font-extrabold text-white">{session.title}</h3>
-                <a
-                  href={session.meetingLink}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="text-xs text-[#03AED2] underline mt-2 inline-block break-all"
-                >
-                  {session.meetingLink}
-                </a>
-              </div>
+          <div className="flex items-center gap-2">
+            {(["calendar", "list"] as const).map((view) => (
+              <button
+                key={view}
+                type="button"
+                onClick={() => setSessionView(view)}
+                className={`rounded-full px-4 py-2 text-xs font-bold border transition cursor-pointer ${
+                  sessionView === view
+                    ? "bg-[#F45B26] text-white border-[#F45B26]"
+                    : "bg-white/5 text-zinc-400 border-white/10 hover:text-white"
+                }`}
+              >
+                {view === "calendar" ? "Calendar View" : "List View"}
+              </button>
             ))}
           </div>
+
+          {sessionView === "calendar" ? (
+            <MentorshipCalendar
+              events={mentorCalendarEvents}
+              onEventToast={(msg) => setToast(msg)}
+            />
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {sessions.map((session) => (
+                <div key={session.id} className="glass-panel rounded-2xl p-5 border border-white/10 space-y-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[11px] font-bold uppercase text-[#F8DE22]">
+                      {session.sessionType}
+                    </span>
+                    <span className="text-xs text-zinc-400">{session.scheduledLabel}</span>
+                  </div>
+                  <h3 className="font-extrabold text-white">{session.title}</h3>
+                  <div className="flex flex-wrap gap-2">
+                    <Link
+                      href={`/call/${session.id}`}
+                      className="inline-flex items-center gap-1.5 rounded-xl bg-[linear-gradient(135deg,#F45B26_0%,#D12052_100%)] px-3.5 py-2 text-xs font-bold text-white"
+                    >
+                      <Video className="h-3.5 w-3.5" />
+                      Start Call
+                    </Link>
+                    {session.scheduledIso && (
+                      <a
+                        href={buildGoogleCalendarUrl({
+                          id: session.id,
+                          title: session.title,
+                          description: session.description,
+                          startIso: session.scheduledIso,
+                          location: session.meetingLink,
+                        })}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-white/5 px-3 py-2 text-xs font-semibold text-zinc-200"
+                      >
+                        <CalendarPlus className="h-3.5 w-3.5 text-[#F8DE22]" />
+                        Google Calendar
+                      </a>
+                    )}
+                  </div>
+                  {students.length > 0 && (
+                    <div className="pt-3 border-t border-white/5 flex flex-wrap gap-1.5">
+                      {students.map((st) => {
+                        const attended = Boolean(attendanceMap[`${session.id}:${st.id}`]);
+                        return (
+                          <button
+                            key={st.id}
+                            type="button"
+                            onClick={() => handleToggleAttendance(session.id, st.id)}
+                            className={`rounded-full px-2.5 py-1 text-[10px] font-bold border transition cursor-pointer ${
+                              attended
+                                ? "bg-emerald-500/20 border-emerald-500/40 text-emerald-300"
+                                : "bg-white/5 border-white/10 text-zinc-400 hover:text-white"
+                            }`}
+                          >
+                            {attended ? "✓ " : ""}
+                            {st.fullName.split(" ")[0]}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
         </div>
       )}
 
@@ -630,8 +1143,9 @@ export function MentorDashboardClient({
                       >
                         {msg.content}
                       </div>
-                      <span className="text-[10px] text-zinc-500 mt-1">
+                      <span className="text-[10px] text-zinc-500 mt-1 inline-flex items-center gap-1">
                         {msg.timeLabel}
+                        {isMine && <CheckCheck className="h-3 w-3 text-[#F45B26]" />}
                       </span>
                     </div>
                   );
@@ -639,9 +1153,22 @@ export function MentorDashboardClient({
               )}
             </div>
 
+            <div className="px-4 pt-2.5 pb-1 border-t border-white/5 flex gap-2 overflow-x-auto">
+              {["Great work!", "Let's meet today at 6 PM", "Please share your draft", "Reviewed your task!"].map((chip) => (
+                <button
+                  key={chip}
+                  type="button"
+                  onClick={() => setDraft(chip)}
+                  className="shrink-0 rounded-full border border-white/10 bg-white/5 px-3 py-1 text-[11px] font-semibold text-zinc-300 hover:border-[#F45B26] hover:text-white cursor-pointer"
+                >
+                  {chip}
+                </button>
+              ))}
+            </div>
+
             <form
               onSubmit={handleSendChat}
-              className="p-4 border-t border-white/10 flex items-center gap-3"
+              className="p-3 sm:p-4 flex items-center gap-3"
             >
               <input
                 type="text"
@@ -822,6 +1349,70 @@ export function MentorDashboardClient({
           </div>
         </div>
       )}
+      {/* Private Mentor Notes Modal */}
+      {noteStudent && (
+        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/75 backdrop-blur-sm p-0 sm:p-4">
+          <div className="glass-panel bg-[#0d0d14] rounded-t-3xl sm:rounded-3xl border border-white/15 max-w-lg w-full max-h-[90dvh] overflow-y-auto p-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] space-y-4">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <p className="text-xs font-bold uppercase text-[#F8DE22]">
+                  Private Mentor Notes
+                </p>
+                <h3 className="text-lg font-extrabold text-white mt-0.5">
+                  {noteStudent.fullName}
+                </h3>
+                <p className="text-[11px] text-zinc-500">
+                  Visible only to Mentor &amp; Core Admin — never shown to the student.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setNoteStudent(null)}
+                className="text-zinc-400 hover:text-white cursor-pointer"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleSaveMentorNote} className="space-y-3">
+              <textarea
+                rows={3}
+                required
+                value={newNoteText}
+                onChange={(e) => setNewNoteText(e.target.value)}
+                placeholder="Write observation, parent call note, or next coaching focus..."
+                className="w-full rounded-xl bg-zinc-950 border border-white/10 px-4 py-3 text-base sm:text-sm text-white placeholder:text-zinc-600 focus:outline-none focus:border-[#F8DE22]"
+              />
+              <button
+                type="submit"
+                disabled={!newNoteText.trim()}
+                className="rounded-xl bg-[linear-gradient(135deg,#F45B26_0%,#D12052_100%)] px-5 py-2.5 text-sm font-bold text-white disabled:opacity-40 cursor-pointer"
+              >
+                Save Private Note
+              </button>
+            </form>
+
+            <div className="space-y-2.5 pt-2 border-t border-white/10">
+              {notes.filter((n) => n.studentId === noteStudent.id).length === 0 ? (
+                <p className="text-xs text-zinc-500">No notes yet for this student.</p>
+              ) : (
+                notes
+                  .filter((n) => n.studentId === noteStudent.id)
+                  .map((n) => (
+                    <div
+                      key={n.id}
+                      className="rounded-xl bg-white/[0.03] border border-white/5 p-3 text-xs"
+                    >
+                      <p className="text-zinc-200 leading-relaxed">{n.note}</p>
+                      <p className="text-[10px] text-zinc-500 mt-1">{n.createdLabel}</p>
+                    </div>
+                  ))
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
       <Toast message={toast} onDismiss={() => setToast(null)} />
     </DashboardShell>
   );

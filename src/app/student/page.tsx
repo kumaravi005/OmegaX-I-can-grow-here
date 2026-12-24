@@ -6,6 +6,7 @@ import { StudentDashboardClient } from "@/frontend/components/StudentDashboardCl
 import type {
   AchievementItem,
   ChatMessage,
+  ResourceItem,
   SessionItem,
   TaskItem,
 } from "@/frontend/lib/mock-data";
@@ -52,6 +53,7 @@ export default async function StudentDashboardPage() {
     { data: messageRows },
     { data: allAchievements },
     { data: earnedAchievements },
+    { data: resourceRows },
   ] = await Promise.all([
     supabase
       .from("mentor_assignments")
@@ -84,6 +86,11 @@ export default async function StudentDashboardPage() {
       .from("student_achievements")
       .select("achievement_id")
       .eq("student_id", profile.id),
+    supabase
+      .from("resources")
+      .select("id, title, description, url, kind, category")
+      .order("created_at", { ascending: false })
+      .limit(50),
   ]);
 
   const primaryAssignment = assignmentRows?.[0];
@@ -141,6 +148,7 @@ export default async function StudentDashboardPage() {
         sessionType: s.session_type,
         mentorName: m?.full_name ?? "Mentor",
         scheduledLabel: new Date(s.scheduled_at).toLocaleString(),
+        scheduledIso: s.scheduled_at,
         startsInMinutes,
         meetingLink: s.meeting_link,
       };
@@ -168,9 +176,19 @@ export default async function StudentDashboardPage() {
     unlocked: earnedSet.has(a.id),
   }));
 
+  const liveResources: ResourceItem[] = (resourceRows ?? []).map((r) => ({
+    id: r.id,
+    title: r.title,
+    description: r.description,
+    url: r.url,
+    kind: r.kind,
+    category: r.category,
+  }));
+
   return (
     <StudentDashboardClient
       currentUserId={user.id}
+      studentProfileId={profile.id}
       mentorUserId={mentorInfo?.user_id}
       mentorName={mentorInfo?.full_name}
       studentName={profile.full_name}
@@ -182,6 +200,7 @@ export default async function StudentDashboardPage() {
       initialSessions={liveSessions}
       initialMessages={liveMessages}
       initialAchievements={liveAchievements}
+      initialResources={liveResources}
     />
   );
 }

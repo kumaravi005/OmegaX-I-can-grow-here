@@ -59,6 +59,7 @@ export interface SessionItem {
   sessionType: "1on1" | "group" | "global";
   mentorName: string;
   scheduledLabel: string;
+  scheduledIso?: string;
   startsInMinutes: number;
   meetingLink: string;
 }
@@ -78,6 +79,32 @@ export interface AchievementItem {
   title: string;
   description: string;
   unlocked: boolean;
+}
+
+export interface MentorNoteItem {
+  id: string;
+  studentId: string;
+  note: string;
+  createdLabel: string;
+}
+
+export interface WeeklyCheckinItem {
+  id: string;
+  studentId: string;
+  studentName: string;
+  mood: "confident" | "okay" | "stuck";
+  hoursStudied: number;
+  note: string;
+  createdLabel: string;
+}
+
+export interface ResourceItem {
+  id: string;
+  title: string;
+  description: string;
+  url: string;
+  kind: "video" | "article" | "pdf" | "roadmap";
+  category: string;
 }
 
 export const GROWTH_LEVELS: { level: GrowthLevel; minPoints: number }[] = [
@@ -299,8 +326,9 @@ export const MOCK_SESSIONS: SessionItem[] = [
     sessionType: "1on1",
     mentorName: "Aarav Sharma",
     scheduledLabel: "Today • 6:30 PM",
+    scheduledIso: new Date(Date.now() + 8 * 60 * 1000).toISOString(),
     startsInMinutes: 8,
-    meetingLink: "https://meet.google.com/omegax-demo-1on1",
+    meetingLink: "https://meet.jit.si/OmegaX-Mentorship-ses-1",
   },
   {
     id: "ses-2",
@@ -308,9 +336,10 @@ export const MOCK_SESSIONS: SessionItem[] = [
     description: "Small group of 6 students practicing crisp 90-second introductions.",
     sessionType: "group",
     mentorName: "Neha Verma",
-    scheduledLabel: "Saturday • 5:00 PM",
+    scheduledLabel: "In 2 days • 5:00 PM",
+    scheduledIso: new Date(Date.now() + 2 * 24 * 60 * 60 * 1000).toISOString(),
     startsInMinutes: 2880,
-    meetingLink: "https://meet.google.com/omegax-demo-group",
+    meetingLink: "https://meet.jit.si/OmegaX-Mentorship-ses-2",
   },
   {
     id: "ses-3",
@@ -318,9 +347,10 @@ export const MOCK_SESSIONS: SessionItem[] = [
     description: "All mentors and students together exploring high-growth career paths.",
     sessionType: "global",
     mentorName: "All Mentors",
-    scheduledLabel: "Next Sunday • 11:00 AM",
+    scheduledLabel: "Next Week • 11:00 AM",
+    scheduledIso: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString(),
     startsInMinutes: 10080,
-    meetingLink: "https://meet.google.com/omegax-demo-global",
+    meetingLink: "https://meet.jit.si/OmegaX-Mentorship-ses-3",
   },
 ];
 
@@ -390,5 +420,68 @@ export const MOCK_ACHIEVEMENTS: AchievementItem[] = [
     title: "OmegaX Elite",
     description: "Reach 1,000 consistency points.",
     unlocked: false,
+  },
+];
+
+export const MOCK_MENTOR_NOTES: MentorNoteItem[] = [
+  {
+    id: "note-1",
+    studentId: "s-1",
+    note: "Very consistent with written tasks; encourage her to speak up more in Week 3 group calls.",
+    createdLabel: "2 days ago",
+  },
+  {
+    id: "note-2",
+    studentId: "s-3",
+    note: "Quiet since last week — follow up on WhatsApp with parent before Sunday.",
+    createdLabel: "Yesterday",
+  },
+];
+
+export const MOCK_WEEKLY_CHECKINS: WeeklyCheckinItem[] = [
+  {
+    id: "chk-1",
+    studentId: "s-1",
+    studentName: "Riya Kumari",
+    mood: "confident",
+    hoursStudied: 14,
+    note: "Completed morning reading habit 6 days straight!",
+    createdLabel: "Today",
+  },
+  {
+    id: "chk-2",
+    studentId: "s-3",
+    studentName: "Priya Singh",
+    mood: "stuck",
+    hoursStudied: 5,
+    note: "Struggling to balance school exams and evening tasks.",
+    createdLabel: "Yesterday",
+  },
+];
+
+export const MOCK_RESOURCES: ResourceItem[] = [
+  {
+    id: "res-1",
+    title: "How to Speak Confidently in English (Small-Town Guide)",
+    description: "Practical 10-minute daily speaking routine with zero grammar panic.",
+    url: "https://www.youtube.com/results?search_query=english+speaking+confidence+for+students",
+    kind: "video",
+    category: "Communication",
+  },
+  {
+    id: "res-2",
+    title: "Class 10–12 Future Career Paths Roadmap",
+    description: "Overview of tech, design, defense, commerce, and emerging AI careers.",
+    url: "https://roadmap.sh",
+    kind: "roadmap",
+    category: "Career Discovery",
+  },
+  {
+    id: "res-3",
+    title: "Build a 30-Minute Daily Deep Focus Habit",
+    description: "Simple framework to stop scrolling and stay consistent after school.",
+    url: "https://jamesclear.com/atomic-habits-summary",
+    kind: "article",
+    category: "Discipline",
   },
 ];
