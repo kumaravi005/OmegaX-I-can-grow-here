@@ -1,66 +1,24 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import Image from "next/image";
 import Link from "next/link";
-
-const heroNodes = [
-  // Inner ring
-  { id: 0, x: 50, y: 25, color: "#03AED2", size: 2.2, glow: true },
-  { id: 1, x: 68, y: 35, color: "#9333ea", size: 1.8, glow: false },
-  { id: 2, x: 68, y: 65, color: "#03AED2", size: 2.2, glow: true },
-  { id: 3, x: 50, y: 75, color: "#D12052", size: 2.8, glow: true },
-  { id: 4, x: 32, y: 65, color: "#9333ea", size: 1.8, glow: false },
-  { id: 5, x: 32, y: 35, color: "#03AED2", size: 2.2, glow: true },
-
-  // Mid ring
-  { id: 6, x: 50, y: 10, color: "#03AED2", size: 3.2, glow: true },
-  { id: 7, x: 78, y: 22, color: "#2563eb", size: 1.8, glow: false },
-  { id: 8, x: 88, y: 50, color: "#D12052", size: 3.2, glow: true },
-  { id: 9, x: 78, y: 78, color: "#03AED2", size: 2.2, glow: true },
-  { id: 10, x: 50, y: 90, color: "#2563eb", size: 3.2, glow: true },
-  { id: 11, x: 22, y: 78, color: "#9333ea", size: 1.8, glow: false },
-  { id: 12, x: 12, y: 50, color: "#03AED2", size: 3.2, glow: true },
-  { id: 13, x: 22, y: 22, color: "#D12052", size: 2.2, glow: true },
-
-  // Outer ring / floating details
-  { id: 14, x: 65, y: 15, color: "#9333ea", size: 1.8, glow: false },
-  { id: 15, x: 85, y: 35, color: "#03AED2", size: 2.2, glow: true },
-  { id: 16, x: 82, y: 65, color: "#2563eb", size: 1.8, glow: false },
-  { id: 17, x: 62, y: 85, color: "#D12052", size: 2.8, glow: true },
-  { id: 18, x: 38, y: 85, color: "#03AED2", size: 2.2, glow: true },
-  { id: 19, x: 18, y: 65, color: "#9333ea", size: 1.8, glow: false },
-  { id: 20, x: 15, y: 35, color: "#2563eb", size: 1.8, glow: false },
-  { id: 21, x: 35, y: 15, color: "#03AED2", size: 2.8, glow: true },
-];
-
-const heroConnections = [
-  // Inner ring connections
-  { from: 0, to: 1 }, { from: 1, to: 2 }, { from: 2, to: 3 },
-  { from: 3, to: 4 }, { from: 4, to: 5 }, { from: 5, to: 0 },
-
-  // Cross connections (sphere mesh)
-  { from: 0, to: 6 }, { from: 1, to: 7 }, { from: 2, to: 8 },
-  { from: 3, to: 9 }, { from: 4, to: 11 }, { from: 5, to: 13 },
-
-  // Mid ring connections
-  { from: 6, to: 14 }, { from: 14, to: 7 }, { from: 7, to: 15 },
-  { from: 15, to: 8 }, { from: 8, to: 16 }, { from: 16, to: 9 },
-  { from: 9, to: 17 }, { from: 17, to: 10 }, { from: 10, to: 18 },
-  { from: 18, to: 11 }, { from: 11, to: 19 }, { from: 19, to: 12 },
-  { from: 12, to: 20 }, { from: 20, to: 13 }, { from: 13, to: 21 },
-  { from: 21, to: 6 },
-
-  // Secondary cross diagonals
-  { from: 0, to: 14 }, { from: 1, to: 15 }, { from: 2, to: 17 },
-  { from: 3, to: 18 }, { from: 4, to: 20 }, { from: 5, to: 21 },
-  { from: 6, to: 7 }, { from: 7, to: 8 }, { from: 8, to: 9 },
-  { from: 9, to: 10 }, { from: 10, to: 11 }, { from: 11, to: 12 },
-  { from: 12, to: 13 }, { from: 13, to: 6 }
-];
+import { Calendar, ChevronRight, Compass, LogIn, Tag, Users } from "lucide-react";
+import { ClaritySessionModal } from "@/components/ClaritySessionModal";
 
 export default function Home() {
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [activeWeek, setActiveWeek] = useState(0);
+  const [isClarityModalOpen, setIsClarityModalOpen] = useState(false);
+
+  useEffect(() => {
+    if (!isMobileMenuOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setIsMobileMenuOpen(false);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [isMobileMenuOpen]);
 
   const timelineWeeks = [
     {
@@ -149,24 +107,32 @@ export default function Home() {
       <div className="absolute bottom-0 left-1/3 w-[700px] h-[700px] bg-[#D12052]/5 rounded-full blur-[200px] pointer-events-none -z-20"></div>
 
       {/* Navigation */}
-      <nav className="fixed top-0 w-full z-50 bg-[#F8DE22] border-b border-[#F45B26]/15 shadow-[0_4px_35px_-5px_rgba(248,222,34,0.3)] transition-all duration-300">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 md:px-8 h-20 flex items-center justify-between">
-          <div className="text-2xl font-black tracking-tighter text-[#060608]">
-            Omega<span className="text-[#D12052]">X</span>
-          </div>
+      <nav className="fixed top-0 w-full z-50 bg-[#F8DE22] border-b border-[#060608]/10 shadow-[0_2px_16px_-4px_rgba(248,222,34,0.22)] transition-all duration-300">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 md:px-8 h-14 sm:h-16 md:h-20 flex items-center justify-between">
+          <Link href="/" className="inline-flex flex-col items-center w-fit leading-none">
+            <span className="text-[24px] sm:text-[28px] font-black tracking-tighter text-[#060608] leading-[0.95] whitespace-nowrap">
+              Omega<span className="text-[#D12052]">X</span>
+            </span>
+            <span className="text-[6.5px] sm:text-[7.5px] font-semibold uppercase tracking-[0.12em] text-[#060608]/80 mt-[5px] whitespace-nowrap">
+              Look Beyond Limits
+            </span>
+          </Link>
 
-          {/* Desktop Menu */}
-          <div className="hidden md:flex gap-8 text-sm font-bold text-zinc-800">
-            <Link href="#problem" className="hover:text-black transition-colors duration-200">The Problem</Link>
-            <Link href="#ecosystem" className="hover:text-white transition-colors duration-200 md:hover:text-black">Mentorship Ecosystem</Link>
-            <Link href="#journey" className="hover:text-white transition-colors duration-200 md:hover:text-black">Growth Journey</Link>
-            <Link href="#pricing" className="hover:text-white transition-colors duration-200 md:hover:text-black">Pricing</Link>
-          </div>
-
-          <div className="hidden sm:flex items-center gap-4">
-            <button className="bg-gradient-to-r from-[#03AED2] to-[#F45B26] hover:opacity-95 text-white px-6 py-2.5 rounded-xl text-sm font-bold transition-all duration-200 hover:scale-105 active:scale-95 cursor-pointer shadow-[0_4px_15px_rgba(3,174,210,0.2)]">
-              Join Discovery Week
-            </button>
+          {/* Desktop Menu + Sign In (aligned right) */}
+          <div className="hidden md:flex items-center gap-8">
+            <nav className="flex items-center gap-7 text-sm font-bold text-[#060608]/80" aria-label="Main navigation">
+              <Link href="#ecosystem" className="hover:text-[#060608] transition-colors duration-200">How It Works</Link>
+              <Link href="#journey" className="hover:text-[#060608] transition-colors duration-200">Program</Link>
+              <Link href="#mentors" className="hover:text-[#060608] transition-colors duration-200">Mentors</Link>
+              <Link href="#pricing" className="hover:text-[#060608] transition-colors duration-200">Pricing</Link>
+            </nav>
+            <Link
+              href="/login"
+              className="inline-flex items-center gap-2 bg-[#060608] text-white hover:bg-zinc-800 px-5 py-2.5 rounded-full text-sm font-bold transition-all duration-200 hover:scale-[1.03] active:scale-95 shadow-[0_4px_14px_rgba(6,6,8,0.22)]"
+            >
+              <LogIn className="h-4 w-4 text-[#F8DE22]" />
+              Sign In
+            </Link>
           </div>
 
           {/* Mobile Menu Button (Hamburger) */}
@@ -187,236 +153,276 @@ export default function Home() {
           </button>
         </div>
 
-        {/* Mobile Navigation Dropdown Menu */}
-        <div className={`md:hidden absolute top-20 left-0 w-full bg-[#F8DE22] border-b border-[#F45B26]/15 shadow-2xl transition-all duration-300 ease-in-out origin-top z-50 ${isMobileMenuOpen
-            ? "opacity-100 translate-y-0 pointer-events-auto block py-8"
-            : "opacity-0 -translate-y-4 pointer-events-none hidden py-0"
-          }`}>
-          <div className="flex flex-col items-center gap-6 px-6">
+        {/* Mobile Menu Backdrop (tap outside to close) */}
+        {isMobileMenuOpen && (
+          <div
+            className="md:hidden fixed inset-0 top-14 sm:top-16 z-40 bg-black/55 backdrop-blur-[2px]"
+            onClick={() => setIsMobileMenuOpen(false)}
+            aria-hidden="true"
+          />
+        )}
+
+        {/* Mobile Compact Dropdown Card */}
+        <div
+          className={`md:hidden fixed top-[64px] sm:top-[72px] right-4 z-50 w-60 max-w-[calc(100vw-2rem)] rounded-2xl bg-[#0b0b10]/95 backdrop-blur-xl border border-white/10 shadow-[0_20px_50px_rgba(0,0,0,0.75)] transition-all duration-200 origin-top-right ${
+            isMobileMenuOpen
+              ? "opacity-100 scale-100 translate-y-0 pointer-events-auto"
+              : "opacity-0 scale-95 -translate-y-2 pointer-events-none"
+          }`}
+        >
+          <nav className="flex flex-col p-2" aria-label="Mobile navigation">
+            {[
+              { href: "#ecosystem", label: "How It Works", icon: Compass },
+              { href: "#journey", label: "Program", icon: Calendar },
+              { href: "#mentors", label: "Mentors", icon: Users },
+              { href: "#pricing", label: "Pricing", icon: Tag },
+            ].map((item) => {
+              const Icon = item.icon;
+              return (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  onClick={() => setIsMobileMenuOpen(false)}
+                  className="group flex items-center justify-between rounded-xl px-3 py-2.5 text-sm font-medium text-zinc-200 hover:bg-white/[0.08] hover:text-white active:scale-[0.98] transition"
+                >
+                  <span className="flex items-center gap-3">
+                    <Icon className="h-4 w-4 text-zinc-500 group-hover:text-[#F8DE22] transition-colors" />
+                    {item.label}
+                  </span>
+                  <ChevronRight className="h-3.5 w-3.5 text-zinc-600 group-hover:text-zinc-300 transition-colors" />
+                </Link>
+              );
+            })}
+
+            <div className="my-1.5 mx-2 border-t border-white/10" />
+
             <Link
-              href="#problem"
+              href="/login"
               onClick={() => setIsMobileMenuOpen(false)}
-              className="text-lg font-bold text-zinc-800 hover:text-black transition-colors duration-200"
+              className="flex items-center justify-between rounded-xl px-3 py-2.5 text-sm font-bold text-[#F8DE22] hover:bg-[#F8DE22]/10 active:scale-[0.98] transition"
             >
-              The Problem
+              <span className="flex items-center gap-3">
+                <LogIn className="h-4 w-4" />
+                Sign In
+              </span>
+              <ChevronRight className="h-3.5 w-3.5 opacity-70" />
             </Link>
-            <Link
-              href="#ecosystem"
-              onClick={() => setIsMobileMenuOpen(false)}
-              className="text-lg font-bold text-zinc-800 hover:text-black transition-colors duration-200"
-            >
-              Mentorship Ecosystem
-            </Link>
-            <Link
-              href="#journey"
-              onClick={() => setIsMobileMenuOpen(false)}
-              className="text-lg font-bold text-zinc-800 hover:text-black transition-colors duration-200"
-            >
-              Growth Journey
-            </Link>
-            <Link
-              href="#pricing"
-              onClick={() => setIsMobileMenuOpen(false)}
-              className="text-lg font-bold text-zinc-800 hover:text-black transition-colors duration-200"
-            >
-              Pricing
-            </Link>
-            <button
-              onClick={() => setIsMobileMenuOpen(false)}
-              className="w-full max-w-xs bg-gradient-to-r from-[#03AED2] to-[#F45B26] hover:opacity-95 text-white py-3.5 rounded-xl text-base font-bold transition-all duration-200 hover:scale-[1.02] active:scale-98 cursor-pointer shadow-[0_4px_20px_rgba(3,174,210,0.2)]"
-            >
-              Join Discovery Week
-            </button>
-          </div>
+          </nav>
         </div>
       </nav>
 
-      <main className="flex-1 pt-20">
-        {/* Hero Section */}
-        <section className="relative min-h-[60vh] sm:min-h-[75vh] md:min-h-[80vh] flex items-center justify-center overflow-hidden pt-12 pb-16 sm:py-24 md:py-32">
+      <main className="flex-1 pt-14 sm:pt-16 md:pt-20">
+        {/* Discovery Week Promotional Banner (top, directly below navbar) */}
+        <section className="w-full">
+          <div className="relative w-full overflow-hidden border-b border-white/10 bg-[#0b0b0d]">
+            {/* Mobile-only compact row: Hook on left + Student image on right */}
+            <div className="relative lg:hidden w-full h-40 sm:h-48 overflow-hidden bg-[#0b0b0d]">
+              <Image
+                src="/discovery-banner-bg.jpg"
+                alt="Indian student studying with notebook and laptop"
+                fill
+                sizes="100vw"
+                priority
+                className="object-cover object-[96%_22%] pointer-events-none select-none"
+              />
+              {/* Left-side gradient scrim so left-aligned text pops cleanly while student stays bright on right */}
+              <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#060608] via-[#060608]/85 via-[48%] to-transparent" />
+              <div className="pointer-events-none absolute inset-x-0 bottom-0 h-10 bg-gradient-to-t from-[#0b0b0d] to-transparent" />
 
+              <div className="relative z-10 h-full flex flex-col justify-center pl-4 pr-[42%] sm:pl-6 sm:pr-[38%]">
+                <p className="text-[13px] sm:text-base font-bold text-white leading-tight">
+                  Career Confusion Hai?
+                  <br />
+                  Ab Sahi Direction Lo!
+                </p>
+                <p className="text-lg sm:text-2xl font-black tracking-tight text-[#F8DE22] mt-1 leading-none">
+                  DISCOVERY WEEK
+                </p>
+              </div>
+            </div>
 
-          {/* Spherical High-Tech Constellation Background SVG */}
-          <div className="absolute inset-0 flex items-center justify-center pointer-events-none select-none -z-10 overflow-hidden">
-            {/* Glowing background mesh gradient blobs */}
-            <div className="absolute w-[300px] sm:w-[450px] md:w-[700px] h-[300px] sm:h-[450px] md:h-[700px] bg-gradient-to-tr from-[#03AED2]/5 via-purple-950/5 to-[#D12052]/5 rounded-full blur-[80px] sm:blur-[120px] -z-20"></div>
+            {/* Desktop-only full-bleed background image */}
+            <Image
+              src="/discovery-banner-bg.jpg"
+              alt="Indian student studying with notebook and laptop"
+              fill
+              sizes="100vw"
+              priority
+              className="hidden lg:block object-cover object-right pointer-events-none select-none"
+            />
+            {/* Desktop readability scrim */}
+            <div className="hidden lg:block pointer-events-none absolute inset-0 bg-gradient-to-r from-[#060608]/80 via-[#060608]/45 to-transparent" />
 
-            {/* Constellation Sphere Vector */}
-            <svg
-              className="w-[75vw] h-[75vw] sm:w-[85vw] sm:h-[85vw] max-w-[550px] max-h-[550px] opacity-40 animate-[rotate_100s_linear_infinite]"
-              viewBox="0 0 100 100"
-            >
-              {/* Spherical lattice connection lines */}
-              {heroConnections.map((conn, idx) => {
-                const fromNode = heroNodes[conn.from];
-                const toNode = heroNodes[conn.to];
-                if (!fromNode || !toNode) return null;
-                return (
-                  <line
-                    key={idx}
-                    x1={fromNode.x}
-                    y1={fromNode.y}
-                    x2={toNode.x}
-                    y2={toNode.y}
-                    stroke="rgba(255, 255, 255, 0.15)"
-                    strokeWidth="0.3"
-                    strokeDasharray={idx % 4 === 0 ? "1,1" : "none"}
-                  />
-                );
-              })}
+            <div className="relative z-10 max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-4 items-center px-5 pb-6 pt-3 sm:px-8 sm:pb-7 lg:px-10 lg:py-9 lg:min-h-[260px]">
+              {/* Left Zone: Hook (desktop only; mobile renders in the top row alongside student image) */}
+              <div className="hidden lg:block lg:col-span-4 text-center">
+                <p className="text-[22px] font-bold text-white leading-snug">
+                  Career Confusion Hai?
+                  <br />
+                  Ab Sahi Direction Lo!
+                </p>
+                <p className="text-[38px] font-black tracking-tight text-[#F8DE22] mt-2 leading-none whitespace-nowrap">
+                  DISCOVERY WEEK
+                </p>
+              </div>
 
-              {/* Glowing spherical nodes */}
-              {heroNodes.map((node) => (
-                <g key={node.id}>
-                  {node.glow && (
-                    <circle
-                      cx={node.x}
-                      cy={node.y}
-                      r={node.size + 1.5}
-                      fill={node.color}
-                      fillOpacity="0.15"
-                      className="animate-pulse"
-                    />
-                  )}
-                  <circle
-                    cx={node.x}
-                    cy={node.y}
-                    r={node.size}
-                    fill={node.color}
-                    fillOpacity="0.8"
-                  />
-                </g>
-              ))}
-            </svg>
-          </div>
+              {/* Center Zone: 2x2 Feature Grid + CTA */}
+              <div className="lg:col-span-5 flex flex-col items-center">
+                <div className="grid grid-cols-2 w-full max-w-md border-white/20">
+                  <div className="px-3 py-2.5 text-center border-b border-r border-dashed border-white/20">
+                    <p className="text-xs sm:text-[13px] font-bold text-white leading-snug">
+                      1-on-1 Personal
+                      <br />
+                      Mentor
+                    </p>
+                  </div>
+                  <div className="px-3 py-2.5 text-center border-b border-dashed border-white/20">
+                    <p className="text-xs sm:text-[13px] font-bold text-white leading-snug">
+                      7-Day Guided
+                      <br />
+                      Habit Loop
+                    </p>
+                  </div>
+                  <div className="px-3 py-2.5 text-center border-r border-dashed border-white/20">
+                    <p className="text-xs sm:text-[13px] font-bold text-white leading-snug">
+                      8-Hour Review
+                      <br />
+                      Support
+                    </p>
+                  </div>
+                  <div className="px-3 py-2.5 text-center">
+                    <p className="text-xs sm:text-[13px] font-bold text-white leading-snug">
+                      Career Clarity
+                      <br />
+                      Session
+                    </p>
+                  </div>
+                </div>
 
-          <div className="max-w-5xl mx-auto px-4 sm:px-6 md:px-8 text-center z-10">
+                <button
+                  type="button"
+                  onClick={() => setIsClarityModalOpen(true)}
+                  className="mt-5 inline-flex items-center gap-1.5 rounded-full bg-[linear-gradient(135deg,#F45B26_0%,#D12052_100%)] hover:brightness-110 px-7 py-2.5 text-sm font-extrabold text-white shadow-[0_8px_22px_-6px_rgba(244,91,38,0.55)] transition hover:scale-[1.03] active:scale-[0.98] cursor-pointer"
+                >
+                  Join Free Now
+                  <ChevronRight className="h-4 w-4" />
+                </button>
+              </div>
 
-            <h1 className="text-4xl sm:text-6xl md:text-7xl lg:text-8xl font-black tracking-tighter mb-6 sm:mb-8 leading-[1.1] sm:leading-tight">
-              Build a <span className="text-transparent bg-clip-text bg-gradient-to-r from-[#03AED2] via-[#F8DE22] via-[#F45B26] to-[#D12052] bg-[length:200%_auto] animate-[gradient_6s_linear_infinite]">Bigger Future</span>
-            </h1>
-
-            <p className="text-base sm:text-lg md:text-xl lg:text-2xl text-zinc-400 mb-8 sm:mb-12 max-w-3xl mx-auto leading-relaxed">
-              A structured mentorship and future-readiness ecosystem for students from small towns. Stop waiting for opportunities. Start building them.
-            </p>
-
-            <div className="flex flex-col sm:flex-row gap-4 justify-center items-center w-full max-w-md mx-auto sm:max-w-none">
-              <button className="bg-gradient-to-r from-[#03AED2] to-[#D12052] hover:opacity-95 text-white px-8 py-4.5 rounded-full text-base sm:text-lg font-bold transition-all transform hover:scale-[1.03] active:scale-95 w-full sm:w-auto shadow-[0_0_40px_-10px_rgba(3,174,210,0.5)] cursor-pointer">
-                Start Free Discovery Week
-              </button>
-              <button className="bg-gradient-to-b from-[#0b1b3d] to-[#030814] text-white border border-[#3b82f6]/40 hover:border-[#3b82f6] px-8 py-4.5 rounded-full text-base sm:text-lg font-bold transition-all duration-300 w-full sm:w-auto cursor-pointer shadow-[inset_0_1px_1px_rgba(255,255,255,0.1),_0_0_25px_rgba(59,130,246,0.15)] hover:shadow-[inset_0_1px_1px_rgba(255,255,255,0.2),_0_0_35px_rgba(59,130,246,0.35)] hover:scale-[1.03] active:scale-95">
-                Explore the Ecosystem
-              </button>
+              {/* Right Zone: Open space letting the student photo shine */}
+              <div className="hidden lg:block lg:col-span-3" aria-hidden="true" />
             </div>
           </div>
         </section>
 
+        {/* Hero Section — Minimal Centered (below Banner) */}
+        <section className="relative overflow-hidden border-b border-white/5 py-8 sm:py-10 lg:py-12">
+          <div className="pointer-events-none absolute inset-0 -z-10">
+            <div className="absolute inset-0 bg-[radial-gradient(rgba(255,255,255,0.05)_1px,transparent_1px)] [background-size:28px_28px] [mask-image:radial-gradient(ellipse_55%_60%_at_50%_45%,#000_25%,transparent_100%)]" />
+            <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 h-[300px] w-[520px] rounded-full bg-[#F45B26]/10 blur-[120px]" />
+          </div>
+
+          <div className="max-w-3xl lg:max-w-5xl mx-auto px-4 sm:px-6 text-center">
+            <h1 className="text-[2rem] sm:text-5xl lg:text-[3.5rem] font-extrabold tracking-[-0.035em] leading-[1.08] text-white mb-5 lg:whitespace-nowrap">
+              Build a Future{" "}
+              <br className="lg:hidden" />
+              <span className="text-transparent bg-clip-text bg-[linear-gradient(90deg,#F8DE22_0%,#F45B26_50%,#D12052_100%)]">
+                Without Limits
+              </span>
+            </h1>
+
+            <p className="text-sm sm:text-base text-zinc-400 leading-relaxed max-w-xl mx-auto text-balance">
+              1-on-1 mentorship and real accountability for small-town students.
+              <br className="hidden sm:block" />{" "}
+              Stop waiting for opportunities — start building them.
+            </p>
+          </div>
+        </section>
+
         {/* Problem Section */}
-        <section id="problem" className="py-20 sm:py-28 md:py-36 relative">
+        <section id="problem" className="py-8 sm:py-10 md:py-12 relative">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 md:px-8">
-            <div className="text-center mb-16 sm:mb-24">
+            <div className="text-center mb-8 sm:mb-12">
               <h2 className="text-3xl sm:text-4xl md:text-5xl lg:text-6xl font-extrabold mb-6 tracking-tight">
                 Talent exists everywhere.<br />
-                <span className="text-zinc-500">Guidance doesn't.</span>
+                <span className="text-zinc-500">Guidance doesn&apos;t.</span>
               </h2>
               <p className="text-base sm:text-lg md:text-xl text-zinc-400 max-w-3xl mx-auto leading-relaxed">
-                The gap between urban and small-town students isn't intelligence. It's exposure, mentorship, and structured guidance.
+                The gap between urban and small-town students isn&apos;t intelligence. It&apos;s exposure, mentorship, and structured guidance.
               </p>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-16 md:gap-12 pt-10">
-              {/* The Problem Card */}
-              <div className="relative pt-12 pb-10 px-6 sm:px-8 md:px-10 rounded-3xl bg-[#C25A1E] border border-black/20 hover:shadow-2xl hover:scale-[1.01] transition-all duration-300">
-                {/* Layered Top Pill for "The Problem" */}
-                <div className="absolute top-0 left-6 sm:left-8 -translate-y-1/2 bg-gradient-to-b from-[#ff1a1a] to-[#990000] rounded-xl py-3 px-8 shadow-[0_4px_15px_rgba(255,26,26,0.3)] border border-red-500/25">
-                  <span className="text-lg sm:text-xl font-extrabold tracking-wide text-[#F8DE22]">
-                    The Problem
-                  </span>
-                </div>
-
-                <ul className="space-y-5 text-white font-bold mt-4">
-                  <li className="flex items-start gap-3.5 text-base sm:text-lg">
-                    <span className="text-[#F8DE22] mt-1 shrink-0 bg-black/15 p-1 rounded-full">
-                      <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 20 20"><path fillRule="evenodd" d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 111.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z" clipRule="evenodd" /></svg>
-                    </span>
-                    Discovering career opportunities too late
-                  </li>
-                  <li className="flex items-start gap-3.5 text-base sm:text-lg">
-                    <span className="text-[#F8DE22] mt-1 shrink-0 bg-black/15 p-1 rounded-full">
-                      <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 20 20"><path fillRule="evenodd" d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 111.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z" clipRule="evenodd" /></svg>
-                    </span>
-                    Low technology exposure and confidence
-                  </li>
-                  <li className="flex items-start gap-3.5 text-base sm:text-lg">
-                    <span className="text-[#F8DE22] mt-1 shrink-0 bg-black/15 p-1 rounded-full">
-                      <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 20 20"><path fillRule="evenodd" d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 111.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z" clipRule="evenodd" /></svg>
-                    </span>
-                    Lack of structured accountability
-                  </li>
-                </ul>
+            <div className="max-w-4xl mx-auto border-t border-white/10">
+              {/* Desktop Column Headers */}
+              <div className="hidden md:grid grid-cols-2 py-3.5 text-[11px] font-bold uppercase tracking-[0.14em] border-b border-white/10">
+                <span className="text-zinc-500">Without Guidance</span>
+                <span className="text-[#F8DE22] pl-8 border-l border-white/10">With OmegaX</span>
               </div>
 
-              {/* The Solution Card */}
-              <div className="relative pt-12 pb-10 px-6 sm:px-8 md:px-10 rounded-3xl bg-[#4A7235] border border-black/20 hover:shadow-2xl hover:scale-[1.01] transition-all duration-300">
-                {/* Layered Top Pill for "The OmegaX Solution" */}
-                <div className="absolute top-0 left-6 sm:left-8 -translate-y-1/2 bg-gradient-to-b from-[#00cc44] to-[#006622] rounded-xl py-3 px-8 shadow-[0_4px_15px_rgba(0,204,68,0.3)] border border-emerald-500/25">
-                  <span className="text-lg sm:text-xl font-extrabold tracking-wide text-[#F8DE22]">
-                    The OmegaX Solution
-                  </span>
+              {[
+                {
+                  before: "Discovering career opportunities too late",
+                  after: "Early discovery of future careers",
+                },
+                {
+                  before: "Low technology exposure and confidence",
+                  after: "1-on-1 personalized mentorship",
+                },
+                {
+                  before: "Lack of structured accountability",
+                  after: "Task-based accountability systems",
+                },
+              ].map((row, idx) => (
+                <div
+                  key={idx}
+                  className="grid grid-cols-1 md:grid-cols-2 border-b border-white/10 py-5 md:py-6 gap-2 md:gap-0 items-center"
+                >
+                  <p className="text-sm sm:text-base text-zinc-500 line-through decoration-zinc-700 md:pr-8">
+                    {row.before}
+                  </p>
+                  <p className="text-base sm:text-lg font-semibold text-white md:pl-8 md:border-l md:border-white/10 flex items-center gap-2.5">
+                    <span className="text-[#F8DE22] text-sm shrink-0">→</span>
+                    <span>{row.after}</span>
+                  </p>
                 </div>
-
-                <ul className="space-y-5 text-white font-bold mt-4">
-                  <li className="flex items-start gap-3.5 text-base sm:text-lg">
-                    <span className="text-[#F8DE22] mt-1 shrink-0 bg-black/15 p-1 rounded-full">
-                      <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 20 20"><path fillRule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clipRule="evenodd" /></svg>
-                    </span>
-                    Early discovery of future careers
-                  </li>
-                  <li className="flex items-start gap-3.5 text-base sm:text-lg">
-                    <span className="text-[#F8DE22] mt-1 shrink-0 bg-black/15 p-1 rounded-full">
-                      <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 20 20"><path fillRule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clipRule="evenodd" /></svg>
-                    </span>
-                    1-on-1 personalized mentorship
-                  </li>
-                  <li className="flex items-start gap-3.5 text-base sm:text-lg">
-                    <span className="text-[#F8DE22] mt-1 shrink-0 bg-black/15 p-1 rounded-full">
-                      <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 20 20"><path fillRule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clipRule="evenodd" /></svg>
-                    </span>
-                    Task-based accountability systems
-                  </li>
-                </ul>
-              </div>
+              ))}
             </div>
           </div>
         </section>
 
         {/* How It Works */}
-        <section id="ecosystem" className="py-20 sm:py-28 md:py-36 bg-[#09090c] border-y border-white/5">
+        <section id="ecosystem" className="py-8 sm:py-12 md:py-14 bg-[#09090c] border-y border-white/5">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 md:px-8">
-            <h2 className="text-3xl sm:text-4xl md:text-5xl font-extrabold mb-16 text-center tracking-tight">How the Ecosystem Works</h2>
+            <h2 className="text-3xl sm:text-4xl md:text-5xl font-extrabold mb-6 sm:mb-8 text-center tracking-tight">How the Ecosystem Works</h2>
 
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-8 md:gap-10 max-w-5xl mx-auto">
               {[
-                { step: "01", title: "Discovery Week", desc: "A 7-day observation period analyzing communication, curiosity, and discipline.", color: "#03AED2" },
-                { step: "02", title: "Mentor Matching", desc: "You are paired with a primary mentor based on your profile and aspirations.", color: "#F8DE22" },
-                { step: "03", title: "The Habit Loop", desc: "Tasks assigned -> You execute -> Submissions -> Mentor reviews and guides.", color: "#F45B26" }
-              ].map((item, i) => (
+                {
+                  step: "01",
+                  title: "Discovery Week",
+                  desc: "A 7-day observation period understanding your communication, curiosity, and daily discipline.",
+                },
+                {
+                  step: "02",
+                  title: "Mentor Matching",
+                  desc: "You are paired with a primary mentor whose background fits your goals and learning pace.",
+                },
+                {
+                  step: "03",
+                  title: "The Habit Loop",
+                  desc: "Weekly tasks are assigned, you execute and submit progress, and your mentor reviews within 8 hours.",
+                },
+              ].map((item) => (
                 <div
-                  key={i}
-                  className="glass-panel p-6 sm:p-8 rounded-2xl group transition-all duration-300"
-                  style={{
-                    // Dynamic border styling on hover using the palette colors
-                    borderImage: `linear-gradient(to bottom, ${item.color}, transparent) 1`
-                  }}
+                  key={item.step}
+                  className="border-t border-white/15 pt-5 transition-colors duration-200 hover:border-[#F8DE22]/60"
                 >
-                  <div
-                    className="text-5xl font-black mb-6 transition-all duration-300 group-hover:scale-105 origin-left"
-                    style={{ color: item.color }}
-                  >
-                    {item.step}
-                  </div>
-                  <h3 className="text-xl font-bold mb-4">{item.title}</h3>
-                  <p className="text-zinc-400 leading-relaxed text-sm sm:text-base">{item.desc}</p>
+                  <h3 className="text-lg sm:text-xl font-extrabold text-[#F8DE22] mb-2">
+                    {item.title}
+                  </h3>
+                  <p className="text-zinc-400 leading-relaxed text-sm sm:text-[15px]">
+                    {item.desc}
+                  </p>
                 </div>
               ))}
             </div>
@@ -424,7 +430,7 @@ export default function Home() {
         </section>
 
         {/* Mentorship Structure (Interactive Timeline with dynamic week colors) */}
-        <section id="journey" className="py-20 sm:py-28 md:py-36 relative overflow-hidden">
+        <section id="journey" className="py-8 sm:py-12 md:py-14 relative overflow-hidden">
           <div className="absolute top-1/2 left-0 w-[400px] h-[400px] bg-[#03AED2]/5 rounded-full blur-[120px] -z-10 pointer-events-none"></div>
           <div className="max-w-7xl mx-auto px-4 sm:px-6 md:px-8">
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-16 items-center">
@@ -477,7 +483,7 @@ export default function Home() {
               {/* Right Side: Interactive Visualizer (Changes colors dynamically) */}
               <div className="lg:col-span-7">
                 <div
-                  className="glass-panel p-6 sm:p-8 rounded-3xl min-h-[450px] sm:min-h-[500px] flex flex-col justify-between relative overflow-hidden transition-all duration-500"
+                  className="glass-panel p-5 sm:p-7 rounded-3xl min-h-[380px] sm:min-h-[430px] flex flex-col justify-between relative overflow-hidden transition-all duration-500"
                   style={{
                     borderColor: `${timelineWeeks[activeWeek].color}40`,
                     boxShadow: `0 0 40px -15px ${timelineWeeks[activeWeek].color}30`
@@ -539,7 +545,7 @@ export default function Home() {
                         let fillColor = "rgb(39, 39, 42)"; // zinc-800
                         let strokeColor = "rgb(113, 113, 122)"; // zinc-500
                         let radius = 4;
-                        let textOffset = 6;
+                        const textOffset = 6;
 
                         if (isStudentActive) {
                           fillColor = timelineWeeks[activeWeek].color;
@@ -627,14 +633,14 @@ export default function Home() {
         </section>
 
         {/* Meet Our Mentors Section */}
-        <section id="mentors" className="py-20 sm:py-28 md:py-36 bg-[#09090c] border-y border-white/5 relative overflow-hidden">
+        <section id="mentors" className="py-8 sm:py-12 md:py-14 bg-[#09090c] border-y border-white/5 relative overflow-hidden">
           {/* Glowing blobs in background styled with our custom color palette */}
           <div className="absolute top-1/4 left-10 w-96 h-96 bg-[#03AED2]/5 rounded-full blur-[100px] -z-10 pointer-events-none"></div>
           <div className="absolute bottom-1/4 right-10 w-96 h-96 bg-[#D12052]/5 rounded-full blur-[100px] -z-10 pointer-events-none"></div>
 
           <div className="max-w-7xl mx-auto px-4 sm:px-6 md:px-8">
-            <div className="text-center mb-16 sm:mb-24">
-              <h2 className="text-3xl sm:text-4xl md:text-5xl font-extrabold mb-6 tracking-tight">Meet Our Mentors</h2>
+            <div className="text-center mb-8 sm:mb-12">
+              <h2 className="text-3xl sm:text-4xl md:text-5xl font-extrabold mb-4 tracking-tight">Meet Our Mentors</h2>
               <p className="text-base sm:text-lg md:text-xl text-zinc-400 max-w-3xl mx-auto leading-relaxed">
                 Empowering you with guidance from professionals who traversed the same path from small towns to premier tech and creative capitals.
               </p>
@@ -685,9 +691,11 @@ export default function Home() {
                       style={{ backgroundColor: mentor.color }}
                     ></div>
                     <div className="relative w-full h-full rounded-full border-2 border-white/10 overflow-hidden shadow-xl shadow-black/35 group-hover:scale-[1.03] group-hover:border-white/20 transition-all duration-300">
-                      <img
+                      <Image
                         src={mentor.photo}
                         alt={mentor.name}
+                        width={128}
+                        height={128}
                         className="w-full h-full object-cover pointer-events-none"
                       />
                     </div>
@@ -721,61 +729,141 @@ export default function Home() {
           </div>
         </section>
 
-        {/* Pricing (Styled with custom gradients) */}
-        <section id="pricing" className="py-20 sm:py-28 md:py-36">
-          <div className="max-w-3xl mx-auto px-4 sm:px-6 md:px-8 text-center">
-            <h2 className="text-3xl sm:text-4xl md:text-5xl font-extrabold mb-6 tracking-tight">Invest in Your Future</h2>
-            <p className="text-base sm:text-lg md:text-xl text-zinc-400 mb-12">Simple, transparent pricing designed to be accessible.</p>
+        {/* Pricing */}
+        <section id="pricing" className="py-8 sm:py-12 md:py-14">
+          <div className="max-w-6xl mx-auto px-4 sm:px-6 md:px-8 text-center">
+            <h2 className="text-3xl sm:text-4xl md:text-5xl font-extrabold mb-3 tracking-tight">Invest in Your Future</h2>
+            <p className="text-base sm:text-lg text-zinc-400 mb-8 sm:mb-12">Simple, transparent pricing designed to be accessible.</p>
 
-            <div className="glass-panel p-6 sm:p-10 md:p-12 rounded-3xl border-[#03AED2]/30 relative overflow-hidden group hover:border-[#03AED2]/50 transition-all duration-300">
-              {/* Highlight effect styled with the palette gradient */}
-              <div className="absolute top-0 left-0 w-full h-[3px] bg-gradient-to-r from-[#03AED2] via-[#F8DE22] via-[#F45B26] to-[#D12052]"></div>
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-6 items-stretch">
+              {[
+                {
+                  name: "1-Month Starter",
+                  price: "₹599",
+                  period: "/ month",
+                  sublabel: "Try structured mentorship",
+                  badge: null,
+                  featured: false,
+                  accent: "#F8DE22",
+                  features: [
+                    "Dedicated Primary Mentor",
+                    "Task & Tracking System",
+                    "Weekly Live Sessions",
+                    "Community Access",
+                  ],
+                },
+                {
+                  name: "3-Month Growth Pass",
+                  price: "₹1499",
+                  period: "/ 3 months",
+                  sublabel: "₹499/mo • Save 17%",
+                  badge: "MOST POPULAR",
+                  featured: true,
+                  accent: "#03AED2",
+                  features: [
+                    "Dedicated Primary Mentor",
+                    "Full Task & Tracking System",
+                    "Weekly Live Sessions",
+                    "Exclusive Community Access",
+                    "Monthly 1-on-1 Roadmap Review",
+                  ],
+                },
+                {
+                  name: "6-Month Transformation",
+                  price: "₹2499",
+                  period: "/ 6 months",
+                  sublabel: "₹416/mo • Save 30%",
+                  badge: "BEST VALUE",
+                  featured: false,
+                  accent: "#F45B26",
+                  features: [
+                    "Everything in Growth Pass",
+                    "Priority Mentor Review SLA",
+                    "Career Clarity Deep Dives",
+                    "Parent Progress Summaries",
+                    "OmegaX Completion Badge",
+                  ],
+                },
+              ].map((plan) => (
+                <div
+                  key={plan.name}
+                  className={`glass-panel p-6 sm:p-7 rounded-3xl relative overflow-hidden flex flex-col justify-between text-left transition-all duration-300 ${
+                    plan.featured
+                      ? "border-[#03AED2]/45 shadow-[0_0_40px_-15px_rgba(3,174,210,0.35)] md:scale-[1.03]"
+                      : "border-white/10 hover:border-white/25"
+                  }`}
+                >
+                  {plan.featured && (
+                    <div className="absolute top-0 left-0 w-full h-[3px] bg-[linear-gradient(90deg,#F8DE22_0%,#F45B26_50%,#D12052_100%)]" />
+                  )}
 
-              <div className="absolute top-4 right-1/2 translate-x-1/2 sm:translate-x-0 sm:right-6 bg-[#03AED2] text-zinc-950 px-4 py-1 rounded-full text-xs font-bold tracking-wide shadow-[0_0_15px_rgba(3,174,210,0.3)]">
-                MOST POPULAR
-              </div>
+                  <div>
+                    <div className="flex items-center justify-between gap-2 mb-4 min-h-[26px]">
+                      <h3 className="text-xl font-extrabold text-white">{plan.name}</h3>
+                      {plan.badge && (
+                        <span
+                          className="shrink-0 px-2.5 py-1 rounded-full text-[10px] font-black tracking-wide text-zinc-950"
+                          style={{ backgroundColor: plan.accent }}
+                        >
+                          {plan.badge}
+                        </span>
+                      )}
+                    </div>
 
-              <h3 className="text-2xl sm:text-3xl font-bold mb-2 mt-4 sm:mt-0">3-Month Growth Pass</h3>
-              <div className="text-4xl sm:text-5xl font-extrabold my-8 text-white">
-                ₹1499 <span className="text-lg sm:text-xl text-zinc-500 font-normal">/ 3 months</span>
-              </div>
+                    <div className="flex items-baseline gap-1.5 mb-1">
+                      <span className="text-4xl font-black text-white">{plan.price}</span>
+                      <span className="text-sm text-zinc-400 font-medium">{plan.period}</span>
+                    </div>
+                    <p className="text-xs font-semibold mb-6" style={{ color: plan.accent }}>
+                      {plan.sublabel}
+                    </p>
 
-              <ul className="space-y-4 text-left max-w-sm mx-auto mb-10 text-sm sm:text-base">
-                <li className="flex items-center gap-3">
-                  <span className="w-5 h-5 rounded-full bg-[#03AED2]/10 flex items-center justify-center text-[#03AED2] shrink-0 font-bold">✓</span>
-                  Dedicated Primary Mentor
-                </li>
-                <li className="flex items-center gap-3">
-                  <span className="w-5 h-5 rounded-full bg-[#03AED2]/10 flex items-center justify-center text-[#03AED2] shrink-0 font-bold">✓</span>
-                  Full Task & Tracking System
-                </li>
-                <li className="flex items-center gap-3">
-                  <span className="w-5 h-5 rounded-full bg-[#03AED2]/10 flex items-center justify-center text-[#03AED2] shrink-0 font-bold">✓</span>
-                  Weekly Live Sessions
-                </li>
-                <li className="flex items-center gap-3">
-                  <span className="w-5 h-5 rounded-full bg-[#03AED2]/10 flex items-center justify-center text-[#03AED2] shrink-0 font-bold">✓</span>
-                  Exclusive Community Access
-                </li>
-              </ul>
+                    <ul className="space-y-3 mb-7 text-sm text-zinc-200">
+                      {plan.features.map((feature) => (
+                        <li key={feature} className="flex items-start gap-2.5">
+                          <span
+                            className="w-5 h-5 rounded-full flex items-center justify-center shrink-0 text-xs font-black mt-0.5"
+                            style={{
+                              backgroundColor: `${plan.accent}1f`,
+                              color: plan.accent,
+                            }}
+                          >
+                            ✓
+                          </span>
+                          <span>{feature}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
 
-              <button className="w-full bg-gradient-to-r from-[#03AED2] to-[#F45B26] hover:opacity-95 text-white py-4.5 rounded-2xl text-base sm:text-lg font-extrabold transition-all duration-300 hover:scale-[1.02] active:scale-98 cursor-pointer shadow-[0_10px_25px_-5px_rgba(244,91,38,0.3)]">
-                Join Discovery Week
-              </button>
+                  <Link
+                    href="/login"
+                    className={`block w-full text-center py-3.5 rounded-2xl text-sm font-extrabold transition-all duration-200 hover:scale-[1.02] active:scale-[0.98] ${
+                      plan.featured
+                        ? "bg-[linear-gradient(135deg,#F45B26_0%,#D12052_100%)] hover:brightness-110 text-white shadow-[0_10px_28px_-6px_rgba(244,91,38,0.45)]"
+                        : "bg-white/5 hover:bg-white/10 text-white border border-white/15"
+                    }`}
+                  >
+                    Join Discovery Week
+                  </Link>
+                </div>
+              ))}
             </div>
           </div>
         </section>
 
         {/* Final CTA */}
-        <section id="cta" className="py-24 sm:py-32 bg-[#060608] border-t border-white/5 relative overflow-hidden">
+        <section id="cta" className="py-10 sm:py-12 md:py-14 bg-[#060608] border-t border-white/5 relative overflow-hidden">
           {/* Glowing backdrop with our brand colors */}
           <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[600px] bg-gradient-to-tr from-[#03AED2]/10 via-[#F45B26]/5 to-[#D12052]/10 rounded-full blur-[150px] pointer-events-none"></div>
 
           <div className="max-w-5xl mx-auto px-4 sm:px-6 md:px-8 text-center relative z-10">
 
-            <h2 className="text-4xl sm:text-5xl md:text-6xl lg:text-7xl font-black tracking-tighter text-white mb-6 leading-none">
-              Ready to go from <br className="sm:hidden" />
-              <span className="text-[#F8DE22]">confusion</span> to <span className="text-[#03AED2]">clarity</span>?
+            <h2 className="text-3xl sm:text-4xl md:text-5xl font-extrabold tracking-[-0.03em] text-white mb-4 leading-[1.12]">
+              Ready to go from{" "}
+              <br className="sm:hidden" />
+              <span className="text-zinc-500">confusion</span> to{" "}
+              <span className="text-[#F8DE22]">clarity</span>?
             </h2>
 
             <p className="text-lg sm:text-xl md:text-2xl text-zinc-400 mb-12 max-w-2xl mx-auto leading-relaxed">
@@ -783,23 +871,33 @@ export default function Home() {
             </p>
 
             <div className="flex flex-col items-center justify-center gap-6">
-              <button className="bg-gradient-to-b from-[#0b1b3d] to-[#030814] text-white border border-[#3b82f6]/40 hover:border-[#3b82f6] px-8 sm:px-12 py-5 rounded-full text-base sm:text-lg font-black transition-all duration-300 hover:scale-105 active:scale-95 cursor-pointer shadow-[inset_0_1px_1px_rgba(255,255,255,0.1),_0_0_35px_rgba(59,130,246,0.15)] hover:shadow-[inset_0_1px_1px_rgba(255,255,255,0.2),_0_0_45px_rgba(59,130,246,0.35)]">
+              <button
+                type="button"
+                onClick={() => setIsClarityModalOpen(true)}
+                className="bg-[linear-gradient(135deg,#F45B26_0%,#D12052_100%)] hover:brightness-110 text-white px-5 sm:px-9 py-3.5 sm:py-4 rounded-full text-[13px] sm:text-base font-extrabold whitespace-nowrap text-center transition-all duration-300 hover:scale-[1.03] active:scale-95 shadow-[0_12px_34px_-8px_rgba(244,91,38,0.55)] cursor-pointer"
+              >
                 Book Your Free Career Clarity Session
               </button>
 
-              <div className="flex items-center gap-2 text-zinc-400 hover:text-white transition-colors duration-200 text-sm sm:text-base font-semibold">
-                <svg className="w-5 h-5 text-[#25D366] shrink-0" fill="currentColor" viewBox="0 0 24 24">
-                  <path d="M.057 24l1.687-6.163c-1.041-1.804-1.588-3.849-1.587-5.946C.06 5.348 5.397.01 12.008.01c3.202.001 6.212 1.246 8.477 3.514 2.266 2.268 3.507 5.28 3.505 8.484-.004 6.657-5.34 11.997-11.953 11.997-2.005-.001-3.973-.502-5.724-1.455L0 24zm6.59-4.846c1.6.95 3.188 1.449 4.825 1.451 5.436 0 9.86-4.37 9.864-9.799.002-2.63-1.023-5.101-2.885-6.965C16.59 1.988 14.113.96 11.498.96c-5.442 0-9.866 4.372-9.87 9.802 0 1.96.512 3.878 1.483 5.581l-.975 3.56 3.655-.957zm11.585-7.719c-.315-.158-1.86-.918-2.149-1.023-.289-.104-.499-.158-.709.158-.21.316-.814 1.024-.997 1.233-.183.21-.367.236-.682.079-.315-.158-1.33-.49-2.534-1.562-.936-.836-1.57-1.868-1.753-2.185-.183-.316-.02-.486.138-.643.142-.142.315-.368.473-.552.158-.184.21-.316.315-.527.105-.21.053-.395-.026-.553-.079-.158-.709-1.71-.972-2.34-.256-.615-.517-.532-.709-.541-.184-.01-.395-.012-.605-.012s-.552.079-.841.395c-.289.316-1.102 1.079-1.102 2.632 0 1.553 1.13 3.053 1.288 3.264.158.21 2.224 3.397 5.388 4.757.753.324 1.34.518 1.799.663.759.241 1.45.207 1.996.126.609-.09 1.86-.761 2.122-1.474.263-.711.263-1.316.184-1.448-.079-.131-.289-.21-.604-.368z" />
-                </svg>
+              <div className="flex items-center gap-2 text-zinc-400 text-sm sm:text-base font-semibold">
+                <a
+                  href="https://wa.me/918789198034"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label="Chat on WhatsApp"
+                  className="hover:scale-110 transition-transform"
+                >
+                  <svg className="w-5 h-5 text-[#25D366] shrink-0" fill="currentColor" viewBox="0 0 24 24">
+                    <path d="M.057 24l1.687-6.163c-1.041-1.804-1.588-3.849-1.587-5.946C.06 5.348 5.397.01 12.008.01c3.202.001 6.212 1.246 8.477 3.514 2.266 2.268 3.507 5.28 3.505 8.484-.004 6.657-5.34 11.997-11.953 11.997-2.005-.001-3.973-.502-5.724-1.455L0 24zm6.59-4.846c1.6.95 3.188 1.449 4.825 1.451 5.436 0 9.86-4.37 9.864-9.799.002-2.63-1.023-5.101-2.885-6.965C16.59 1.988 14.113.96 11.498.96c-5.442 0-9.866 4.372-9.87 9.802 0 1.96.512 3.878 1.483 5.581l-.975 3.56 3.655-.957zm11.585-7.719c-.315-.158-1.86-.918-2.149-1.023-.289-.104-.499-.158-.709.158-.21.316-.814 1.024-.997 1.233-.183.21-.367.236-.682.079-.315-.158-1.33-.49-2.534-1.562-.936-.836-1.57-1.868-1.753-2.185-.183-.316-.02-.486.138-.643.142-.142.315-.368.473-.552.158-.184.21-.316.315-.527.105-.21.053-.395-.026-.553-.079-.158-.709-1.71-.972-2.34-.256-.615-.517-.532-.709-.541-.184-.01-.395-.012-.605-.012s-.552.079-.841.395c-.289.316-1.102 1.079-1.102 2.632 0 1.553 1.13 3.053 1.288 3.264.158.21 2.224 3.397 5.388 4.757.753.324 1.34.518 1.799.663.759.241 1.45.207 1.996.126.609-.09 1.86-.761 2.122-1.474.263-.711.263-1.316.184-1.448-.079-.131-.289-.21-.604-.368z" />
+                  </svg>
+                </a>
                 <span>
-                  Or WhatsApp us:{" "}
+                  or call:-{" "}
                   <a
-                    href="https://wa.me/910000000000"
-                    target="_blank"
-                    rel="noopener noreferrer"
+                    href="tel:+918789198034"
                     className="text-[#25D366] hover:text-[#03AED2] transition-colors underline underline-offset-4 font-bold"
                   >
-                    +91 XXXXX XXXXX
+                    8789198034
                   </a>
                 </span>
               </div>
@@ -809,30 +907,39 @@ export default function Home() {
       </main>
 
       {/* Footer */}
-      <footer className="bg-[#09090c] border-t border-white/5 pt-20 pb-12 relative overflow-hidden">
+      <footer className="bg-[#09090c] border-t border-white/5 pt-12 pb-8 relative overflow-hidden">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 md:px-8 relative z-10">
 
           {/* Header Label inside Footer */}
-          <div className="flex flex-col md:flex-row items-start md:items-center justify-between border-b border-white/5 pb-12 mb-12 gap-6">
+          <div className="flex flex-col md:flex-row items-start md:items-center justify-between border-b border-white/5 pb-8 mb-8 gap-6">
             <div>
-              <div className="text-2xl font-black tracking-tighter text-white">
-                Omega<span className="text-[#D12052]">X</span>
+              <div className="inline-flex flex-col items-center w-fit leading-none">
+                <span className="text-[28px] font-black tracking-tighter text-white leading-[0.95] whitespace-nowrap">
+                  Omega<span className="text-[#D12052]">X</span>
+                </span>
+                <span className="text-[7.5px] font-semibold uppercase tracking-[0.12em] text-zinc-400 mt-[5px] whitespace-nowrap">
+                  Look Beyond Limits
+                </span>
               </div>
-              <p className="text-zinc-500 text-xs sm:text-sm mt-1 max-w-sm">
+              <p className="text-zinc-500 text-xs sm:text-sm mt-3 max-w-sm">
                 Empowering small-town students with elite mentorship and future-ready skills.
               </p>
             </div>
           </div>
 
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-10 md:gap-12 mb-16 text-left">
-            {/* Column 1: About */}
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-8 md:gap-10 mb-10 text-left">
+            {/* Column 1: Explore */}
             <div>
-              <h5 className="text-sm font-bold text-white uppercase tracking-wider mb-5">About</h5>
+              <h5 className="text-sm font-bold text-white uppercase tracking-wider mb-5">Explore</h5>
               <ul className="space-y-3.5">
-                {["Our Story", "Mission", "Team"].map((item, idx) => (
-                  <li key={idx}>
-                    <Link href={`#about-${item.toLowerCase().replace(" ", "-")}`} className="text-zinc-400 hover:text-white transition-colors duration-200 text-sm font-medium">
-                      {item}
+                {[
+                  { label: "How It Works", href: "#ecosystem" },
+                  { label: "4-Week Program", href: "#journey" },
+                  { label: "Pricing", href: "#pricing" },
+                ].map((item) => (
+                  <li key={item.label}>
+                    <Link href={item.href} className="text-zinc-400 hover:text-white transition-colors duration-200 text-sm font-medium">
+                      {item.label}
                     </Link>
                   </li>
                 ))}
@@ -843,24 +950,32 @@ export default function Home() {
             <div>
               <h5 className="text-sm font-bold text-white uppercase tracking-wider mb-5">For You</h5>
               <ul className="space-y-3.5">
-                {["Students", "Parents", "Mentors"].map((item, idx) => (
-                  <li key={idx}>
-                    <Link href={`#for-${item.toLowerCase().replace(" ", "-")}`} className="text-zinc-400 hover:text-[#F8DE22] transition-colors duration-200 text-sm font-medium">
-                      {item}
+                {[
+                  { label: "Students", href: "/student" },
+                  { label: "Mentors", href: "#mentors" },
+                  { label: "Sign In", href: "/login" },
+                ].map((item) => (
+                  <li key={item.label}>
+                    <Link href={item.href} className="text-zinc-400 hover:text-[#F8DE22] transition-colors duration-200 text-sm font-medium">
+                      {item.label}
                     </Link>
                   </li>
                 ))}
               </ul>
             </div>
 
-            {/* Column 3: Resources */}
+            {/* Column 3: Connect */}
             <div>
-              <h5 className="text-sm font-bold text-white uppercase tracking-wider mb-5">Resources</h5>
+              <h5 className="text-sm font-bold text-white uppercase tracking-wider mb-5">Connect</h5>
               <ul className="space-y-3.5">
-                {["Blog", "FAQs", "Contact"].map((item, idx) => (
-                  <li key={idx}>
-                    <Link href={`#resources-${item.toLowerCase().replace(" ", "-")}`} className="text-zinc-400 hover:text-[#03AED2] transition-colors duration-200 text-sm font-medium">
-                      {item}
+                {[
+                  { label: "Book Clarity Call", href: "#cta" },
+                  { label: "WhatsApp", href: "https://wa.me/918789198034" },
+                  { label: "Admin Login", href: "/login" },
+                ].map((item) => (
+                  <li key={item.label}>
+                    <Link href={item.href} className="text-zinc-400 hover:text-[#03AED2] transition-colors duration-200 text-sm font-medium">
+                      {item.label}
                     </Link>
                   </li>
                 ))}
@@ -871,10 +986,13 @@ export default function Home() {
             <div>
               <h5 className="text-sm font-bold text-white uppercase tracking-wider mb-5">Legal</h5>
               <ul className="space-y-3.5">
-                {["Privacy", "Terms", "Refund Policy"].map((item, idx) => (
-                  <li key={idx}>
-                    <Link href={`#legal-${item.toLowerCase().replace(" ", "-")}`} className="text-zinc-400 hover:text-[#D12052] transition-colors duration-200 text-sm font-medium">
-                      {item}
+                {[
+                  { label: "Privacy Policy", href: "/privacy" },
+                  { label: "Terms of Service", href: "/terms" },
+                ].map((item) => (
+                  <li key={item.label}>
+                    <Link href={item.href} className="text-zinc-400 hover:text-[#D12052] transition-colors duration-200 text-sm font-medium">
+                      {item.label}
                     </Link>
                   </li>
                 ))}
@@ -885,12 +1003,16 @@ export default function Home() {
           <div className="border-t border-white/5 pt-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-zinc-500 font-medium">
             <p>© 2026 OmegaX Ecosystem. All rights reserved.</p>
             <div className="flex gap-6">
-              <Link href="#privacy-policy" className="hover:text-zinc-300 transition-colors">Privacy Policy</Link>
-              <Link href="#terms-of-service" className="hover:text-zinc-300 transition-colors">Terms of Service</Link>
+              <Link href="/privacy" className="hover:text-zinc-300 transition-colors">Privacy Policy</Link>
+              <Link href="/terms" className="hover:text-zinc-300 transition-colors">Terms of Service</Link>
             </div>
           </div>
         </div>
       </footer>
+      <ClaritySessionModal
+        open={isClarityModalOpen}
+        onClose={() => setIsClarityModalOpen(false)}
+      />
     </div>
   );
 }
