@@ -1,46 +1,52 @@
-<<<<<<< HEAD
-<<<<<<< HEAD
-=======
->>>>>>> 1cfb62c (Initial)
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# OmegaX — Look Beyond Limits
+
+A mobile-first mentorship and future-readiness platform for small-town students (classes 8–12, CBSE & BSEB), designed to run on a **₹0/month free-tier stack**.
+
+## Tech Stack
+- **Frontend:** Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS v4, `lucide-react`
+- **Backend (Free Tier):** Supabase (PostgreSQL, Row-Level Security, Auth, Storage, Realtime)
+- **Validation:** `zod`
+- **Auth Model:** Mobile Number + Admin-Created Password (no paid SMS/OTP required)
+
+## Project Structure
+```text
+src/
+├── app/            # Next.js App Router pages & /api route handlers
+├── frontend/
+│   ├── components/ # All UI components, modals, and dashboard clients
+│   └── lib/        # Client helpers (mock data, image compression)
+├── backend/
+│   ├── supabase/   # Supabase clients (browser, server, admin, env guards)
+│   └── lib/        # Auth mapping, mobile validation, SLA/time helpers
+└── proxy.ts        # Role-based route guard middleware
+supabase/           # PostgreSQL migrations & setup guide
+```
 
 ## Getting Started
 
-First, run the development server:
+1. Install dependencies:
+   ```bash
+   npm install
+   ```
+2. Run the development server:
+   ```bash
+   npm run dev
+   ```
+3. Open [http://localhost:3000](http://localhost:3000).
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
-```
+> In local development (without `.env.local`), `/student`, `/mentor`, and `/admin` open in **Preview Mode** with sample data. In production, missing Supabase environment variables fail closed and redirect to `/login`.
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## Connecting Supabase (Live Mode)
+Follow [supabase/SETUP.md](supabase/SETUP.md) to:
+1. Create a free Supabase project.
+2. Run `supabase/migrations/0001_init_schema.sql`.
+3. Copy `.env.example` to `.env.local` and fill in your project keys.
+4. Create the first `core_admin` account.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
-
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
-
-## Learn More
-
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
-<<<<<<< HEAD
-=======
-# OmegaX-I-can-grow-here
->>>>>>> 3857d099b6fa400da35fbcb40faeef17d0d04978
-=======
->>>>>>> 1cfb62c (Initial)
+## Project Docs
+- [Layer 1 — System Architecture](docs/layer_1_system_architecture.md)
+- [Layer 2 — Database Schema](docs/layer_2_database_schema.md)
+- [Layer 3 — Detailed PRD](docs/layer_3_detailed_prd.md)
+- [Layer 4 — UI/UX Specs](docs/layer_4_ui_ux_specs.md)
+- [Layer 5 — Execution Plan](docs/layer_5_execution_plan.md)
+- [Implementation Gaps & Recommendations](docs/implementation_gap_and_recommendations.md)

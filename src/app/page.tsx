@@ -4,12 +4,42 @@ import { useEffect, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { Calendar, ChevronRight, Compass, LogIn, Tag, Users } from "lucide-react";
-import { ClaritySessionModal } from "@/components/ClaritySessionModal";
+import { ClaritySessionModal } from "@/frontend/components/ClaritySessionModal";
 
 export default function Home() {
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [activeWeek, setActiveWeek] = useState(0);
   const [isClarityModalOpen, setIsClarityModalOpen] = useState(false);
+  const [selectedPlan, setSelectedPlan] = useState<string | null>(null);
+  const [activeSection, setActiveSection] = useState<string>("");
+
+  useEffect(() => {
+    const sectionIds = ["ecosystem", "journey", "mentors", "pricing"];
+    const elements = sectionIds
+      .map((id) => document.getElementById(id))
+      .filter((el): el is HTMLElement => el !== null);
+    if (elements.length === 0) return;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const visible = entries
+          .filter((entry) => entry.isIntersecting)
+          .sort((a, b) => b.intersectionRatio - a.intersectionRatio);
+        if (visible[0]) {
+          setActiveSection(visible[0].target.id);
+        }
+      },
+      { rootMargin: "-25% 0px -55% 0px", threshold: [0.1, 0.3, 0.6] }
+    );
+
+    elements.forEach((el) => observer.observe(el));
+    return () => observer.disconnect();
+  }, []);
+
+  function openClarityModal(plan: string | null = null) {
+    setSelectedPlan(plan);
+    setIsClarityModalOpen(true);
+  }
 
   useEffect(() => {
     if (!isMobileMenuOpen) return;
@@ -118,19 +148,39 @@ export default function Home() {
             </span>
           </Link>
 
-          {/* Desktop Menu + Sign In (aligned right) */}
-          <div className="hidden md:flex items-center gap-8">
-            <nav className="flex items-center gap-7 text-sm font-bold text-[#060608]/80" aria-label="Main navigation">
-              <Link href="#ecosystem" className="hover:text-[#060608] transition-colors duration-200">How It Works</Link>
-              <Link href="#journey" className="hover:text-[#060608] transition-colors duration-200">Program</Link>
-              <Link href="#mentors" className="hover:text-[#060608] transition-colors duration-200">Mentors</Link>
-              <Link href="#pricing" className="hover:text-[#060608] transition-colors duration-200">Pricing</Link>
+          {/* Desktop Menu + Sign In (aligned right with clear visual hierarchy) */}
+          <div className="hidden md:flex items-center gap-3">
+            <nav className="flex items-center gap-1" aria-label="Main navigation">
+              {[
+                { id: "ecosystem", label: "How It Works" },
+                { id: "journey", label: "Program" },
+                { id: "mentors", label: "Mentors" },
+                { id: "pricing", label: "Pricing" },
+              ].map((item) => {
+                const isActive = activeSection === item.id;
+                return (
+                  <Link
+                    key={item.id}
+                    href={`#${item.id}`}
+                    className={`px-3.5 py-2 rounded-full text-[13.5px] font-semibold transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#060608]/40 ${
+                      isActive
+                        ? "bg-[#060608]/10 text-[#060608]"
+                        : "text-[#060608]/75 hover:bg-[#060608]/[0.07] hover:text-[#060608]"
+                    }`}
+                  >
+                    {item.label}
+                  </Link>
+                );
+              })}
             </nav>
+
+            <span className="h-5 w-px bg-[#060608]/15 mx-1.5" aria-hidden="true" />
+
             <Link
               href="/login"
-              className="inline-flex items-center gap-2 bg-[#060608] text-white hover:bg-zinc-800 px-5 py-2.5 rounded-full text-sm font-bold transition-all duration-200 hover:scale-[1.03] active:scale-95 shadow-[0_4px_14px_rgba(6,6,8,0.22)]"
+              className="inline-flex items-center gap-1.5 bg-[#060608] text-white hover:bg-[#1a1a22] px-5 py-2 rounded-full text-[13.5px] font-bold tracking-[-0.01em] transition-all duration-200 hover:-translate-y-[1px] active:translate-y-0 active:scale-[0.98] shadow-[0_4px_12px_rgba(6,6,8,0.2)] hover:shadow-[0_6px_16px_rgba(6,6,8,0.28)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#060608]/50 focus-visible:ring-offset-2 focus-visible:ring-offset-[#F8DE22]"
             >
-              <LogIn className="h-4 w-4 text-[#F8DE22]" />
+              <LogIn className="h-3.5 w-3.5 text-[#F8DE22]" />
               Sign In
             </Link>
           </div>
@@ -836,16 +886,17 @@ export default function Home() {
                     </ul>
                   </div>
 
-                  <Link
-                    href="/login"
-                    className={`block w-full text-center py-3.5 rounded-2xl text-sm font-extrabold transition-all duration-200 hover:scale-[1.02] active:scale-[0.98] ${
+                  <button
+                    type="button"
+                    onClick={() => openClarityModal(`${plan.name} (${plan.price} ${plan.period})`)}
+                    className={`block w-full text-center py-3.5 rounded-2xl text-sm font-extrabold transition-all duration-200 hover:scale-[1.02] active:scale-[0.98] cursor-pointer ${
                       plan.featured
                         ? "bg-[linear-gradient(135deg,#F45B26_0%,#D12052_100%)] hover:brightness-110 text-white shadow-[0_10px_28px_-6px_rgba(244,91,38,0.45)]"
                         : "bg-white/5 hover:bg-white/10 text-white border border-white/15"
                     }`}
                   >
                     Join Discovery Week
-                  </Link>
+                  </button>
                 </div>
               ))}
             </div>
@@ -971,7 +1022,7 @@ export default function Home() {
                 {[
                   { label: "Book Clarity Call", href: "#cta" },
                   { label: "WhatsApp", href: "https://wa.me/918789198034" },
-                  { label: "Admin Login", href: "/login" },
+                  { label: "Call Us", href: "tel:+918789198034" },
                 ].map((item) => (
                   <li key={item.label}>
                     <Link href={item.href} className="text-zinc-400 hover:text-[#03AED2] transition-colors duration-200 text-sm font-medium">
@@ -1011,7 +1062,11 @@ export default function Home() {
       </footer>
       <ClaritySessionModal
         open={isClarityModalOpen}
-        onClose={() => setIsClarityModalOpen(false)}
+        selectedPlan={selectedPlan}
+        onClose={() => {
+          setIsClarityModalOpen(false);
+          setSelectedPlan(null);
+        }}
       />
     </div>
   );
