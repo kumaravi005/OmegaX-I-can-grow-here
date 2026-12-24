@@ -12,16 +12,31 @@ interface CreatedUserSummary {
   fullName: string;
 }
 
+export interface CreateUserPrefill {
+  leadId?: string;
+  fullName?: string;
+  mobile?: string;
+  classLevel?: string;
+  board?: string;
+  fatherName?: string;
+  address?: string;
+}
+
 export function AdminCreateUserForm({
+  prefill,
   onCreated,
 }: {
+  prefill?: CreateUserPrefill | null;
   onCreated?: (user: CreatedUserSummary) => void;
 }) {
   const [role, setRole] = useState<RoleOption>("student");
-  const [fullName, setFullName] = useState("");
-  const [mobile, setMobile] = useState("");
+  const [fullName, setFullName] = useState(prefill?.fullName ?? "");
+  const [mobile, setMobile] = useState(prefill?.mobile ?? "");
   const [password, setPassword] = useState("");
-  const [classLevel, setClassLevel] = useState("10");
+  const [classLevel, setClassLevel] = useState(prefill?.classLevel ?? "10");
+  const [board, setBoard] = useState(prefill?.board ?? "CBSE");
+  const [fatherName, setFatherName] = useState(prefill?.fatherName ?? "");
+  const [address, setAddress] = useState(prefill?.address ?? "");
   const [schoolName, setSchoolName] = useState("");
   const [city, setCity] = useState("");
   const [expertise, setExpertise] = useState("");
@@ -45,6 +60,9 @@ export function AdminCreateUserForm({
           mobile,
           password,
           classLevel: role === "student" ? Number(classLevel) : undefined,
+          board: role === "student" ? board : undefined,
+          fatherName: role === "student" ? fatherName : undefined,
+          address: role === "student" ? address : undefined,
           schoolName: role === "student" ? schoolName : undefined,
           city: role === "student" ? city : undefined,
           expertise: role === "mentor" ? expertise : undefined,
@@ -64,6 +82,9 @@ export function AdminCreateUserForm({
       setFullName("");
       setMobile("");
       setPassword("");
+      setBoard("CBSE");
+      setFatherName("");
+      setAddress("");
       setSchoolName("");
       setCity("");
       setExpertise("");

@@ -19,6 +19,9 @@ const createUserSchema = z.object({
   role: z.enum(["student", "mentor", "core_admin"]),
   fullName: z.string().trim().min(2, "Full name is required"),
   classLevel: z.coerce.number().int().min(8).max(12).optional(),
+  board: z.string().trim().optional(),
+  fatherName: z.string().trim().optional(),
+  address: z.string().trim().optional(),
   schoolName: z.string().trim().optional(),
   city: z.string().trim().optional(),
   bio: z.string().trim().optional(),
@@ -86,8 +89,20 @@ export async function POST(request: Request) {
       );
     }
 
-    const { mobile, password, role, fullName, classLevel, schoolName, city, bio, expertise } =
-      parsed.data;
+    const {
+      mobile,
+      password,
+      role,
+      fullName,
+      classLevel,
+      board,
+      fatherName,
+      address,
+      schoolName,
+      city,
+      bio,
+      expertise,
+    } = parsed.data;
 
     if (role === "student" && !classLevel) {
       return NextResponse.json(
@@ -148,6 +163,9 @@ export async function POST(request: Request) {
           user_id: userId,
           full_name: fullName,
           class_level: classLevel!,
+          board: board ?? "CBSE",
+          father_name: fatherName ?? "",
+          address: address ?? "",
           school_name: schoolName ?? "",
           city: city ?? "",
         });

@@ -6,6 +6,7 @@ import {
   AdminDashboardClient,
   type AdminLeadItem,
   type AdminAuditMessage,
+  type AdminSubscriptionItem,
 } from "@/frontend/components/AdminDashboardClient";
 import type { MentorSummary, StudentSummary } from "@/frontend/lib/mock-data";
 
@@ -32,6 +33,7 @@ export default async function AdminDashboardPage() {
     { data: leadRows },
     { data: messageRows },
     { data: pendingSubRows },
+    { data: subscriptionRows },
   ] = await Promise.all([
     supabase.from("users").select("id, phone, role"),
     supabase
@@ -57,6 +59,11 @@ export default async function AdminDashboardPage() {
       .from("submissions")
       .select("id, submitted_at")
       .is("reviewed_at", null),
+    supabase
+      .from("subscriptions")
+      .select("id, student_id, plan_name, amount_inr, start_date, end_date, status, upi_ref")
+      .order("end_date", { ascending: false })
+      .limit(100),
   ]);
 
   const phoneByUserId = new Map<string, string>();
@@ -131,12 +138,29 @@ export default async function AdminDashboardPage() {
 
   const slaAlertsCount = countSlaAlerts(pendingSubRows ?? [], 6);
 
+  const studentNameById = new Map<string, string>();
+  for (const s of liveStudents) {
+    studentNameById.set(s.id, s.fullName);
+  }
+  const liveSubscriptions: AdminSubscriptionItem[] = (subscriptionRows ?? []).map((sub) => ({
+    id: sub.id,
+    studentId: sub.student_id,
+    studentName: studentNameById.get(sub.student_id) ?? "Student",
+    planName: sub.plan_name,
+    amountInr: sub.amount_inr,
+    startDate: sub.start_date,
+    endDate: sub.end_date,
+    status: sub.status,
+    upiRef: sub.upi_ref,
+  }));
+
   return (
     <AdminDashboardClient
       initialStudents={liveStudents}
       initialMentors={liveMentors}
       initialLeads={liveLeads}
       initialAuditMessages={liveMessages}
+      initialSubscriptions={liveSubscriptions}
       slaAlertsCount={slaAlertsCount}
     />
   );

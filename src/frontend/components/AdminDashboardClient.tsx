@@ -3,6 +3,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import {
   AlertTriangle,
+  CreditCard,
   Inbox,
   KeyRound,
   Link2,
@@ -14,7 +15,10 @@ import {
   X,
 } from "lucide-react";
 import { DashboardShell, type NavItem } from "@/frontend/components/DashboardShell";
-import { AdminCreateUserForm } from "@/frontend/components/AdminCreateUserForm";
+import {
+  AdminCreateUserForm,
+  type CreateUserPrefill,
+} from "@/frontend/components/AdminCreateUserForm";
 import { Toast } from "@/frontend/components/Toast";
 import {
   MOCK_MENTORS,
@@ -46,14 +50,47 @@ export interface AdminAuditMessage {
   timeLabel: string;
 }
 
+export interface AdminSubscriptionItem {
+  id: string;
+  studentId: string;
+  studentName: string;
+  planName: string;
+  amountInr: number;
+  startDate: string;
+  endDate: string;
+  status: "trial" | "active" | "expired" | "cancelled";
+  upiRef?: string | null;
+}
+
 interface AdminDashboardClientProps {
   initialStudents?: StudentSummary[];
   initialMentors?: MentorSummary[];
   initialLeads?: AdminLeadItem[];
   initialAuditMessages?: AdminAuditMessage[];
+  initialSubscriptions?: AdminSubscriptionItem[];
   slaAlertsCount?: number;
   previewMode?: boolean;
 }
+
+const PREVIEW_SUBSCRIPTIONS: AdminSubscriptionItem[] = [
+  {
+    id: "sub-1",
+    studentId: "s-1",
+    studentName: "Riya Kumari",
+    planName: "3-Month Growth Pass",
+    amountInr: 1499,
+    startDate: "2026-12-01",
+    endDate: "2027-03-01",
+    status: "active",
+    upiRef: "UPI4239018472",
+  },
+];
+
+const PLAN_PRESETS = [
+  { label: "1-Month Starter (₹599)", name: "1-Month Starter", amount: 599, days: 30 },
+  { label: "3-Month Growth Pass (₹1499)", name: "3-Month Growth Pass", amount: 1499, days: 90 },
+  { label: "6-Month Transformation (₹2499)", name: "6-Month Transformation", amount: 2499, days: 180 },
+];
 
 const PREVIEW_LEADS: AdminLeadItem[] = [
   {
@@ -75,6 +112,7 @@ export function AdminDashboardClient({
   initialMentors,
   initialLeads,
   initialAuditMessages,
+  initialSubscriptions,
   slaAlertsCount,
   previewMode = false,
 }: AdminDashboardClientProps) {
@@ -88,6 +126,16 @@ export function AdminDashboardClient({
   const [leads, setLeads] = useState<AdminLeadItem[]>(
     previewMode ? PREVIEW_LEADS : (initialLeads ?? [])
   );
+  const [subscriptions, setSubscriptions] = useState<AdminSubscriptionItem[]>(
+    previewMode ? PREVIEW_SUBSCRIPTIONS : (initialSubscriptions ?? [])
+  );
+  const [createPrefill, setCreatePrefill] = useState<CreateUserPrefill | null>(null);
+  const [subStudentId, setSubStudentId] = useState<string>(
+    (previewMode ? MOCK_STUDENTS : (initialStudents ?? []))[0]?.id ?? ""
+  );
+  const [subPresetIdx, setSubPresetIdx] = useState(1);
+  const [subUpiRef, setSubUpiRef] = useState("");
+  const [subSaving, setSubSaving] = useState(false);
   const auditMessages: AdminAuditMessage[] = previewMode
     ? MOCK_MESSAGES.map((m) => ({
         id: m.id,
@@ -141,11 +189,68 @@ export function AdminDashboardClient({
   const navItems: NavItem[] = [
     { id: "overview", label: "Overview", icon: ShieldAlert, badge: displaySlaAlerts },
     { id: "leads", label: "Leads", icon: Inbox, badge: newLeadsCount },
-    { id: "create", label: "Create User", icon: UserPlus },
+    { id: "plans", label: "Plans", icon: CreditCard },
+    { id: "create", label: "Create", icon: UserPlus },
     { id: "users", label: "Users", icon: Users },
     { id: "assign", label: "Assign", icon: Link2, badge: unassignedStudents.length },
     { id: "audit", label: "Audit", icon: MessageSquare },
   ];
+
+  async function handleRecordSubscription(e: FormEvent) {
+    e.preventDefault();
+    const preset = PLAN_PRESETS[subPresetIdx];
+    const student = students.find((s) => s.id === subStudentId);
+    if (!preset || !student) return;
+
+    setSubSaving(true);
+    try {
+      const startDate = new Date().toISOString().slice(0, 10);
+      const endDate = new Date(Date.now() + preset.days * 24 * 60 * 60 * 1000)
+        .toISOString()
+        .slice(0, 10);
+
+      let newId = `sub-${Date.now()}`;
+      if (!previewMode) {
+        const res = await fetch("/api/admin/subscriptions", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            studentId: student.id,
+            planName: preset.name,
+            amountInr: preset.amount,
+            durationDays: preset.days,
+            status: "active",
+            upiRef: subUpiRef.trim() || null,
+          }),
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          setToast(data.error ?? "Failed to record subscription.");
+          return;
+        }
+        newId = data.subscription.id;
+      }
+
+      setSubscriptions((prev) => [
+        {
+          id: newId,
+          studentId: student.id,
+          studentName: student.fullName,
+          planName: preset.name,
+          amountInr: preset.amount,
+          startDate,
+          endDate,
+          status: "active",
+          upiRef: subUpiRef.trim() || null,
+        },
+        ...prev,
+      ]);
+      setSubUpiRef("");
+      setToast(`Recorded ${preset.name} for ${student.fullName}.`);
+    } finally {
+      setSubSaving(false);
+    }
+  }
 
   async function handleAssignMentor(studentId: string) {
     const mentorId = selectedMentorByStudent[studentId] || mentors[0]?.id;
@@ -374,16 +479,38 @@ export function AdminDashboardClient({
                       </p>
                     )}
                   </div>
-                  <div className="flex items-center justify-between pt-2 border-t border-white/5 text-xs">
+                  <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-white/5 text-xs">
                     <span className="text-zinc-500">{lead.createdAt}</span>
-                    <a
-                      href={`https://wa.me/91${lead.mobile}`}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="font-bold text-[#25D366] hover:underline"
-                    >
-                      WhatsApp Student
-                    </a>
+                    <div className="flex items-center gap-3">
+                      <a
+                        href={`https://wa.me/91${lead.mobile}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="font-bold text-[#25D366] hover:underline"
+                      >
+                        WhatsApp
+                      </a>
+                      {lead.status !== "converted" && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setCreatePrefill({
+                              leadId: lead.id,
+                              fullName: lead.fullName,
+                              mobile: lead.mobile,
+                              classLevel: String(lead.classLevel),
+                              board: lead.board,
+                              fatherName: lead.fatherName,
+                              address: lead.address,
+                            });
+                            setActiveTab("create");
+                          }}
+                          className="rounded-lg bg-[#F8DE22]/15 border border-[#F8DE22]/30 px-2.5 py-1 font-bold text-[#F8DE22] hover:bg-[#F8DE22]/25 cursor-pointer"
+                        >
+                          Convert → Account
+                        </button>
+                      )}
+                    </div>
                   </div>
                 </div>
               ))}
@@ -392,9 +519,98 @@ export function AdminDashboardClient({
         </div>
       )}
 
+      {activeTab === "plans" && (
+        <div className="space-y-6">
+          <form
+            onSubmit={handleRecordSubscription}
+            className="glass-panel rounded-3xl p-6 border border-white/10 space-y-4"
+          >
+            <h2 className="text-lg font-extrabold text-white">
+              Record Manual UPI Payment
+            </h2>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <select
+                required
+                value={subStudentId}
+                onChange={(e) => setSubStudentId(e.target.value)}
+                className="rounded-xl bg-zinc-950 border border-white/10 px-3.5 py-2.5 text-base sm:text-sm text-white"
+              >
+                {students.length === 0 ? (
+                  <option value="">No students yet</option>
+                ) : (
+                  students.map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {s.fullName} (+91 {s.mobile})
+                    </option>
+                  ))
+                )}
+              </select>
+              <select
+                value={subPresetIdx}
+                onChange={(e) => setSubPresetIdx(Number(e.target.value))}
+                className="rounded-xl bg-zinc-950 border border-white/10 px-3.5 py-2.5 text-base sm:text-sm text-white"
+              >
+                {PLAN_PRESETS.map((p, idx) => (
+                  <option key={p.name} value={idx}>
+                    {p.label}
+                  </option>
+                ))}
+              </select>
+              <input
+                type="text"
+                placeholder="UPI Ref / Transaction ID (optional)"
+                value={subUpiRef}
+                onChange={(e) => setSubUpiRef(e.target.value)}
+                className="rounded-xl bg-zinc-950 border border-white/10 px-3.5 py-2.5 text-base sm:text-sm text-white placeholder:text-zinc-600"
+              />
+            </div>
+            <button
+              type="submit"
+              disabled={subSaving || students.length === 0}
+              className="rounded-xl bg-[linear-gradient(135deg,#F45B26_0%,#D12052_100%)] px-6 py-2.5 text-sm font-bold text-white disabled:opacity-50 cursor-pointer"
+            >
+              {subSaving ? "Saving..." : "Activate Plan"}
+            </button>
+          </form>
+
+          <div className="glass-panel rounded-3xl p-6 border border-white/10 space-y-3">
+            <h3 className="text-base font-extrabold text-white">
+              Active &amp; Recent Subscriptions ({subscriptions.length})
+            </h3>
+            {subscriptions.length === 0 ? (
+              <p className="text-sm text-zinc-400">No subscriptions recorded yet.</p>
+            ) : (
+              <div className="divide-y divide-white/5">
+                {subscriptions.map((sub) => (
+                  <div
+                    key={sub.id}
+                    className="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-sm"
+                  >
+                    <div>
+                      <p className="font-bold text-white">
+                        {sub.studentName} — {sub.planName}
+                      </p>
+                      <p className="text-xs text-zinc-400">
+                        ₹{sub.amountInr} • {sub.startDate} to {sub.endDate}
+                        {sub.upiRef ? ` • Ref: ${sub.upiRef}` : ""}
+                      </p>
+                    </div>
+                    <span className="w-fit rounded-full bg-emerald-500/15 border border-emerald-500/30 px-2.5 py-0.5 text-[11px] font-bold uppercase text-emerald-300">
+                      {sub.status}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
       {activeTab === "create" && (
         <div className="max-w-3xl">
           <AdminCreateUserForm
+            key={createPrefill?.leadId ?? "blank"}
+            prefill={createPrefill}
             onCreated={(user) => {
               if (user.role === "student") {
                 setStudents((prev) => [
@@ -403,7 +619,7 @@ export function AdminDashboardClient({
                     userId: user.id,
                     fullName: user.fullName,
                     mobile: user.phone,
-                    classLevel: 10,
+                    classLevel: Number(createPrefill?.classLevel ?? 10),
                     schoolName: "",
                     city: "",
                     growthLevel: "Explorer",
@@ -414,6 +630,10 @@ export function AdminDashboardClient({
                   },
                   ...prev,
                 ]);
+              }
+              if (createPrefill?.leadId) {
+                void handleLeadStatusChange(createPrefill.leadId, "converted");
+                setCreatePrefill(null);
               }
             }}
           />
