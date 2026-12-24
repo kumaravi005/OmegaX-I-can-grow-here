@@ -20,6 +20,7 @@ export const viewport: Viewport = {
 };
 
 export const metadata: Metadata = {
+  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000"),
   title: "OmegaX — Look Beyond Limits",
   description:
     "A structured mentorship and future-readiness ecosystem for students from small towns.",

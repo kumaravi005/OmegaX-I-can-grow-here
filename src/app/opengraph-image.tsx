@@ -37,6 +37,8 @@ export default function OpenGraphImage() {
 
         <div
           style={{
+            display: "flex",
+            flexDirection: "column",
             fontSize: 72,
             fontWeight: 900,
             letterSpacing: "-0.03em",
@@ -44,8 +46,7 @@ export default function OpenGraphImage() {
             marginBottom: 22,
           }}
         >
-          Build a Future
-          <br />
+          <span>Build a Future</span>
           <span style={{ color: "#F8DE22" }}>Without Limits</span>
         </div>
 

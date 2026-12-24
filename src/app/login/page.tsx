@@ -1,8 +1,8 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useState, Suspense, type FormEvent } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { Eye, EyeOff, Lock, Phone, ArrowLeft } from "lucide-react";
 import { createClient } from "@/backend/supabase/client";
 import {
@@ -11,6 +11,22 @@ import {
   isValidIndianMobile,
   mobileToAuthEmail,
 } from "@/backend/lib/auth";
+
+function ConfigMissingBanner() {
+  const searchParams = useSearchParams();
+  if (searchParams.get("config") !== "missing") return null;
+  return (
+    <div
+      role="alert"
+      className="mb-6 rounded-xl border border-[#F8DE22]/35 bg-[#F8DE22]/10 px-4 py-3 text-xs text-[#F8DE22] leading-relaxed"
+    >
+      Supabase environment keys are not configured yet on this deployment. Add{" "}
+      <code className="font-mono">NEXT_PUBLIC_SUPABASE_URL</code>,{" "}
+      <code className="font-mono">NEXT_PUBLIC_SUPABASE_ANON_KEY</code>, and{" "}
+      <code className="font-mono">SUPABASE_SERVICE_ROLE_KEY</code> to enable live sign-in.
+    </div>
+  );
+}
 
 export default function LoginPage() {
   const router = useRouter();
@@ -103,6 +119,10 @@ export default function LoginPage() {
               Enter your registered mobile number and the password provided by the OmegaX Core Admin.
             </p>
           </div>
+
+          <Suspense fallback={null}>
+            <ConfigMissingBanner />
+          </Suspense>
 
           <form onSubmit={handleSubmit} className="space-y-5">
             <div>
