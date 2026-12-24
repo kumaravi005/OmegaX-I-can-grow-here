@@ -1,14 +1,21 @@
 import { redirect } from "next/navigation";
-import { createClient } from "@/lib/supabase/server";
-import { MentorDashboardClient } from "@/components/MentorDashboardClient";
+import { createClient } from "@/backend/supabase/server";
+import { isPreviewModeAllowed, isSupabaseConfigured } from "@/backend/supabase/env";
+import { getMinutesUntil, getSlaHoursRemaining } from "@/backend/lib/time";
+import { MentorDashboardClient } from "@/frontend/components/MentorDashboardClient";
+import type {
+  ChatMessage,
+  SessionItem,
+  StudentSummary,
+  TaskItem,
+} from "@/frontend/lib/mock-data";
 
 export default async function MentorDashboardPage() {
-  const isConfigured =
-    Boolean(process.env.NEXT_PUBLIC_SUPABASE_URL) &&
-    Boolean(process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY);
-
-  if (!isConfigured) {
-    return <MentorDashboardClient previewMode />;
+  if (!isSupabaseConfigured()) {
+    if (isPreviewModeAllowed()) {
+      return <MentorDashboardClient previewMode />;
+    }
+    redirect("/login?config=missing");
   }
 
   const supabase = await createClient();
@@ -24,19 +31,153 @@ export default async function MentorDashboardPage() {
     .eq("user_id", user.id)
     .maybeSingle();
 
-  let assignedCount = 0;
-  if (mentor?.id) {
-    const { count } = await supabase
-      .from("mentor_assignments")
-      .select("id", { count: "exact", head: true })
-      .eq("mentor_id", mentor.id);
-    assignedCount = count ?? 0;
+  if (!mentor) {
+    return (
+      <MentorDashboardClient
+        currentUserId={user.id}
+        mentorName="Mentor"
+        initialStudents={[]}
+        initialTasks={[]}
+        initialSessions={[]}
+        initialMessages={[]}
+      />
+    );
   }
+
+  const [
+    { data: assignments },
+    { data: sessionRows },
+    { data: messageRows },
+  ] = await Promise.all([
+    supabase
+      .from("mentor_assignments")
+      .select(
+        "student_profiles(id, user_id, full_name, class_level, school_name, city, growth_level, consistency_score, created_at)"
+      )
+      .eq("mentor_id", mentor.id),
+    supabase
+      .from("sessions")
+      .select("id, title, description, session_type, meeting_link, scheduled_at")
+      .eq("mentor_id", mentor.id)
+      .order("scheduled_at", { ascending: true }),
+    supabase
+      .from("messages")
+      .select("id, sender_id, receiver_id, content, sent_at")
+      .or(`sender_id.eq.${user.id},receiver_id.eq.${user.id}`)
+      .order("sent_at", { ascending: true }),
+  ]);
+
+  const studentNameById = new Map<string, string>();
+  const studentByUserId = new Map<string, StudentSummary>();
+
+  const liveStudents: StudentSummary[] = (assignments ?? [])
+    .map((a) => {
+      const sp = Array.isArray(a.student_profiles)
+        ? a.student_profiles[0]
+        : a.student_profiles;
+      if (!sp) return null;
+      const summary: StudentSummary = {
+        id: sp.id,
+        userId: sp.user_id,
+        fullName: sp.full_name,
+        mobile: "",
+        classLevel: sp.class_level,
+        schoolName: sp.school_name,
+        city: sp.city,
+        growthLevel: sp.growth_level,
+        consistencyScore: sp.consistency_score,
+        streakDays: 0,
+        lastActive: new Date(sp.created_at).toLocaleDateString(),
+        assignedMentorId: mentor.id,
+      };
+      studentNameById.set(sp.id, sp.full_name);
+      studentByUserId.set(sp.user_id, summary);
+      return summary;
+    })
+    .filter((item): item is StudentSummary => item !== null);
+
+  const studentIds = liveStudents.map((s) => s.id);
+  let liveTasks: TaskItem[] = [];
+
+  if (studentIds.length > 0) {
+    const { data: taskRows } = await supabase
+      .from("student_tasks")
+      .select(
+        "id, student_id, status, deadline, assigned_at, tasks(title, description, category, task_type), submissions(content, attachment_url, mentor_feedback, submitted_at, reviewed_at)"
+      )
+      .in("student_id", studentIds)
+      .order("assigned_at", { ascending: false });
+
+    liveTasks = (taskRows ?? []).map((row) => {
+      const t = Array.isArray(row.tasks) ? row.tasks[0] : row.tasks;
+      const sub = Array.isArray(row.submissions) ? row.submissions[0] : row.submissions;
+      const slaHoursRemaining =
+        row.status === "submitted" && sub?.submitted_at
+          ? getSlaHoursRemaining(sub.submitted_at, 8)
+          : undefined;
+
+      return {
+        id: row.id,
+        title: t?.title ?? "Assigned Task",
+        description: t?.description ?? "",
+        category: t?.category ?? "General",
+        taskType: (t?.task_type ?? "custom") as "template" | "custom",
+        status: row.status,
+        dueLabel:
+          row.status === "submitted" && sub?.submitted_at
+            ? `Submitted ${new Date(sub.submitted_at).toLocaleDateString()}`
+            : `Due ${new Date(row.deadline).toLocaleDateString()}`,
+        deadlineIso: row.deadline,
+        submissionText: sub?.content ?? undefined,
+        submissionFileName: sub?.attachment_url ? "Attachment uploaded" : undefined,
+        mentorFeedback: sub?.mentor_feedback ?? undefined,
+        reviewedAt: sub?.reviewed_at
+          ? new Date(sub.reviewed_at).toLocaleDateString()
+          : undefined,
+        studentId: row.student_id,
+        studentName: studentNameById.get(row.student_id) ?? "Student",
+        slaHoursRemaining,
+      };
+    });
+  }
+
+  const liveSessions: SessionItem[] = (sessionRows ?? []).map((s) => ({
+    id: s.id,
+    title: s.title,
+    description: s.description,
+    sessionType: s.session_type,
+    mentorName: mentor.full_name,
+    scheduledLabel: new Date(s.scheduled_at).toLocaleString(),
+    startsInMinutes: getMinutesUntil(s.scheduled_at),
+    meetingLink: s.meeting_link,
+  }));
+
+  const liveMessages: ChatMessage[] = (messageRows ?? []).map((m) => {
+    const isMine = m.sender_id === user.id;
+    const partner = studentByUserId.get(isMine ? m.receiver_id : m.sender_id);
+    return {
+      id: m.id,
+      senderRole: isMine ? "mentor" : "student",
+      senderName: isMine ? mentor.full_name : (partner?.fullName ?? "Student"),
+      partnerId: partner?.id ?? "",
+      partnerName: partner?.fullName ?? "Student",
+      content: m.content,
+      timeLabel: new Date(m.sent_at).toLocaleTimeString([], {
+        hour: "2-digit",
+        minute: "2-digit",
+      }),
+    };
+  });
 
   return (
     <MentorDashboardClient
-      mentorName={mentor?.full_name}
-      assignedCount={assignedCount}
+      currentUserId={user.id}
+      mentorId={mentor.id}
+      mentorName={mentor.full_name}
+      initialStudents={liveStudents}
+      initialTasks={liveTasks}
+      initialSessions={liveSessions}
+      initialMessages={liveMessages}
     />
   );
 }

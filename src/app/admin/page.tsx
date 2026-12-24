@@ -1,14 +1,20 @@
 import { redirect } from "next/navigation";
-import { createClient } from "@/lib/supabase/server";
-import { AdminDashboardClient } from "@/components/AdminDashboardClient";
+import { createClient } from "@/backend/supabase/server";
+import { isPreviewModeAllowed, isSupabaseConfigured } from "@/backend/supabase/env";
+import { countSlaAlerts } from "@/backend/lib/time";
+import {
+  AdminDashboardClient,
+  type AdminLeadItem,
+  type AdminAuditMessage,
+} from "@/frontend/components/AdminDashboardClient";
+import type { MentorSummary, StudentSummary } from "@/frontend/lib/mock-data";
 
 export default async function AdminDashboardPage() {
-  const isConfigured =
-    Boolean(process.env.NEXT_PUBLIC_SUPABASE_URL) &&
-    Boolean(process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY);
-
-  if (!isConfigured) {
-    return <AdminDashboardClient previewMode />;
+  if (!isSupabaseConfigured()) {
+    if (isPreviewModeAllowed()) {
+      return <AdminDashboardClient previewMode />;
+    }
+    redirect("/login?config=missing");
   }
 
   const supabase = await createClient();
@@ -18,15 +24,120 @@ export default async function AdminDashboardPage() {
 
   if (!user) redirect("/login");
 
-  const [{ count: studentCount }, { count: mentorCount }] = await Promise.all([
-    supabase.from("student_profiles").select("id", { count: "exact", head: true }),
-    supabase.from("mentors").select("id", { count: "exact", head: true }),
+  const [
+    { data: usersRows },
+    { data: studentRows },
+    { data: mentorRows },
+    { data: assignmentRows },
+    { data: leadRows },
+    { data: messageRows },
+    { data: pendingSubRows },
+  ] = await Promise.all([
+    supabase.from("users").select("id, phone, role"),
+    supabase
+      .from("student_profiles")
+      .select("id, user_id, full_name, class_level, school_name, city, growth_level, consistency_score, created_at"),
+    supabase
+      .from("mentors")
+      .select("id, user_id, full_name, bio, expertise"),
+    supabase
+      .from("mentor_assignments")
+      .select("student_id, mentor_id, is_primary"),
+    supabase
+      .from("clarity_requests")
+      .select("id, full_name, class_level, board, mobile, father_name, address, selected_plan, status, created_at")
+      .order("created_at", { ascending: false })
+      .limit(100),
+    supabase
+      .from("messages")
+      .select("id, sender_id, receiver_id, content, sent_at")
+      .order("sent_at", { ascending: false })
+      .limit(50),
+    supabase
+      .from("submissions")
+      .select("id, submitted_at")
+      .is("reviewed_at", null),
   ]);
+
+  const phoneByUserId = new Map<string, string>();
+  const roleByUserId = new Map<string, string>();
+  for (const row of usersRows ?? []) {
+    phoneByUserId.set(row.id, row.phone);
+    roleByUserId.set(row.id, row.role);
+  }
+
+  const primaryMentorByStudent = new Map<string, string>();
+  const mentorStudentCounts = new Map<string, number>();
+  for (const a of assignmentRows ?? []) {
+    if (a.is_primary) {
+      primaryMentorByStudent.set(a.student_id, a.mentor_id);
+    }
+    mentorStudentCounts.set(a.mentor_id, (mentorStudentCounts.get(a.mentor_id) ?? 0) + 1);
+  }
+
+  const nameByUserId = new Map<string, string>();
+  const liveStudents: StudentSummary[] = (studentRows ?? []).map((s) => {
+    nameByUserId.set(s.user_id, s.full_name);
+    return {
+      id: s.id,
+      userId: s.user_id,
+      fullName: s.full_name,
+      mobile: phoneByUserId.get(s.user_id) ?? "",
+      classLevel: s.class_level,
+      schoolName: s.school_name,
+      city: s.city,
+      growthLevel: s.growth_level,
+      consistencyScore: s.consistency_score,
+      streakDays: 0,
+      lastActive: new Date(s.created_at).toLocaleDateString(),
+      assignedMentorId: primaryMentorByStudent.get(s.id) ?? null,
+    };
+  });
+
+  const liveMentors: MentorSummary[] = (mentorRows ?? []).map((m) => {
+    nameByUserId.set(m.user_id, m.full_name);
+    return {
+      id: m.id,
+      userId: m.user_id,
+      fullName: m.full_name,
+      mobile: phoneByUserId.get(m.user_id) ?? "",
+      expertise: m.expertise ?? [],
+      bio: m.bio ?? "",
+      studentCount: mentorStudentCounts.get(m.id) ?? 0,
+    };
+  });
+
+  const liveLeads: AdminLeadItem[] = (leadRows ?? []).map((l) => ({
+    id: l.id,
+    fullName: l.full_name,
+    classLevel: l.class_level,
+    board: l.board,
+    mobile: l.mobile,
+    fatherName: l.father_name,
+    address: l.address,
+    selectedPlan: l.selected_plan,
+    status: l.status,
+    createdAt: new Date(l.created_at).toLocaleDateString(),
+  }));
+
+  const liveMessages: AdminAuditMessage[] = (messageRows ?? []).map((msg) => ({
+    id: msg.id,
+    senderName: nameByUserId.get(msg.sender_id) ?? phoneByUserId.get(msg.sender_id) ?? "User",
+    senderRole: roleByUserId.get(msg.sender_id) ?? "user",
+    partnerName: nameByUserId.get(msg.receiver_id) ?? phoneByUserId.get(msg.receiver_id) ?? "User",
+    content: msg.content,
+    timeLabel: new Date(msg.sent_at).toLocaleString(),
+  }));
+
+  const slaAlertsCount = countSlaAlerts(pendingSubRows ?? [], 6);
 
   return (
     <AdminDashboardClient
-      studentCount={studentCount ?? 0}
-      mentorCount={mentorCount ?? 0}
+      initialStudents={liveStudents}
+      initialMentors={liveMentors}
+      initialLeads={liveLeads}
+      initialAuditMessages={liveMessages}
+      slaAlertsCount={slaAlertsCount}
     />
   );
 }

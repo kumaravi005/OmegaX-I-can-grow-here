@@ -4,13 +4,13 @@ import { useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Eye, EyeOff, Lock, Phone, ArrowLeft } from "lucide-react";
-import { createClient } from "@/lib/supabase/client";
+import { createClient } from "@/backend/supabase/client";
 import {
   getDashboardPathForRole,
   isUserRole,
   isValidIndianMobile,
   mobileToAuthEmail,
-} from "@/lib/auth";
+} from "@/backend/lib/auth";
 
 export default function LoginPage() {
   const router = useRouter();

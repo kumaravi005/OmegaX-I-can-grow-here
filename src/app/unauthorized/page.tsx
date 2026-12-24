@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { ShieldAlert } from "lucide-react";
-import { SignOutButton } from "@/components/SignOutButton";
+import { SignOutButton } from "@/frontend/components/SignOutButton";
 
 export default function UnauthorizedPage() {
   return (
