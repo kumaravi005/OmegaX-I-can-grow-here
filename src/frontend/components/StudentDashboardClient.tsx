@@ -11,12 +11,16 @@ import {
   Home,
   MessageSquare,
   Send,
+  Settings,
   Trophy,
   Upload,
   X,
 } from "lucide-react";
-import { DashboardShell, type NavItem } from "@/components/DashboardShell";
-import { Toast } from "@/components/Toast";
+import { DashboardShell, type NavItem } from "@/frontend/components/DashboardShell";
+import { ChangePasswordCard } from "@/frontend/components/ChangePasswordCard";
+import { Toast } from "@/frontend/components/Toast";
+import { createClient } from "@/backend/supabase/client";
+import { prepareSubmissionFile } from "@/frontend/lib/image-compress";
 import {
   GROWTH_LEVELS,
   MOCK_ACHIEVEMENTS,
@@ -24,16 +28,25 @@ import {
   MOCK_SESSIONS,
   MOCK_STUDENTS,
   MOCK_TASKS,
+  type AchievementItem,
   type ChatMessage,
+  type SessionItem,
   type TaskItem,
-} from "@/lib/mock-data";
+} from "@/frontend/lib/mock-data";
 
 interface StudentDashboardClientProps {
+  currentUserId?: string;
+  mentorUserId?: string;
+  mentorName?: string;
   studentName?: string;
   classLevel?: number;
   city?: string;
   growthLevel?: string;
   consistencyScore?: number;
+  initialTasks?: TaskItem[];
+  initialSessions?: SessionItem[];
+  initialMessages?: ChatMessage[];
+  initialAchievements?: AchievementItem[];
   previewMode?: boolean;
 }
 
@@ -45,37 +58,53 @@ const STATUS_BADGE: Record<string, string> = {
 };
 
 export function StudentDashboardClient({
+  currentUserId,
+  mentorUserId,
+  mentorName,
   studentName,
   classLevel,
   city,
   growthLevel,
   consistencyScore,
+  initialTasks,
+  initialSessions,
+  initialMessages,
+  initialAchievements,
   previewMode = false,
 }: StudentDashboardClientProps) {
   const defaultStudent = MOCK_STUDENTS[0];
   const displayName = studentName || defaultStudent.fullName;
   const displayClass = classLevel ?? defaultStudent.classLevel;
-  const displayCity = city || defaultStudent.city;
-  const displayLevel = growthLevel || defaultStudent.growthLevel;
-  const displayScore = consistencyScore ?? defaultStudent.consistencyScore;
+  const displayCity = city || (previewMode ? defaultStudent.city : "India");
+  const displayLevel = growthLevel || (previewMode ? defaultStudent.growthLevel : "Explorer");
+  const displayScore = consistencyScore ?? (previewMode ? defaultStudent.consistencyScore : 0);
+  const displayMentorName = mentorName || (previewMode ? "Aarav Sharma" : "Primary Mentor");
 
   const [activeTab, setActiveTab] = useState("overview");
   const [tasks, setTasks] = useState<TaskItem[]>(
-    MOCK_TASKS.filter((t) => t.studentId === "s-1")
+    previewMode ? MOCK_TASKS.filter((t) => t.studentId === "s-1") : (initialTasks ?? [])
   );
+  const sessions: SessionItem[] = previewMode ? MOCK_SESSIONS : (initialSessions ?? []);
+  const achievements: AchievementItem[] = previewMode
+    ? MOCK_ACHIEVEMENTS
+    : (initialAchievements ?? []);
   const [taskFilter, setTaskFilter] = useState<"all" | "assigned" | "submitted" | "reviewed">("all");
   const [selectedTask, setSelectedTask] = useState<TaskItem | null>(null);
   const [reflection, setReflection] = useState("");
+  const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [fileName, setFileName] = useState<string | null>(null);
   const [fileError, setFileError] = useState<string | null>(null);
+  const [submittingTask, setSubmittingTask] = useState(false);
   const [extensionRequestedIds, setExtensionRequestedIds] = useState<string[]>([]);
 
   const [messages, setMessages] = useState<ChatMessage[]>(
-    MOCK_MESSAGES.filter((m) => m.partnerId === "s-1")
+    previewMode
+      ? MOCK_MESSAGES.filter((m) => m.partnerId === "s-1")
+      : (initialMessages ?? [])
   );
   const [draft, setDraft] = useState("");
   const [toast, setToast] = useState<string | null>(null);
-  const [countdownText, setCountdownText] = useState<string>("Due in 2 days");
+  const [countdownText, setCountdownText] = useState<string>("Due soon");
 
   const activeTask = tasks.find((t) => t.status === "assigned");
 
@@ -120,7 +149,7 @@ export function StudentDashboardClient({
     return () => clearInterval(interval);
   }, [activeTask]);
   const reviewedTasks = tasks.filter((t) => t.status === "reviewed");
-  const nextSession = MOCK_SESSIONS[0];
+  const nextSession = sessions[0];
 
   const currentLevelIdx = Math.max(
     0,
@@ -143,55 +172,120 @@ export function StudentDashboardClient({
     { id: "sessions", label: "Sessions", icon: Calendar },
     { id: "chat", label: "Chat", icon: MessageSquare },
     { id: "growth", label: "Growth", icon: Trophy },
+    { id: "settings", label: "Account", icon: Settings },
   ];
 
   function openSubmissionModal(task: TaskItem) {
     setSelectedTask(task);
     setReflection("");
+    setSelectedFile(null);
     setFileName(null);
     setFileError(null);
   }
 
-  function handleFileChange(file: File | null) {
+  async function handleFileChange(file: File | null) {
     setFileError(null);
     if (!file) {
+      setSelectedFile(null);
       setFileName(null);
       return;
     }
-    if (file.size > 5 * 1024 * 1024) {
-      setFileError("File must be 5 MB or smaller.");
+    try {
+      const prepared = await prepareSubmissionFile(file);
+      setSelectedFile(prepared);
+      setFileName(prepared.name);
+    } catch (err) {
+      setSelectedFile(null);
       setFileName(null);
-      return;
+      setFileError(err instanceof Error ? err.message : "Invalid file.");
     }
-    setFileName(file.name);
   }
 
-  function handleTaskSubmit(e: FormEvent) {
+  async function handleTaskSubmit(e: FormEvent) {
     e.preventDefault();
     if (!selectedTask || !reflection.trim()) return;
 
-    setTasks((prev) =>
-      prev.map((t) =>
-        t.id === selectedTask.id
-          ? {
-              ...t,
-              status: "submitted",
-              dueLabel: "Submitted just now",
-              submissionText: reflection.trim(),
-              submissionFileName: fileName ?? undefined,
-            }
-          : t
-      )
-    );
-    setSelectedTask(null);
-    setReflection("");
-    setFileName(null);
-    setToast("Progress submitted! Your mentor will review within 8 hours.");
+    setSubmittingTask(true);
+    try {
+      let attachmentPath: string | null = null;
+
+      if (!previewMode) {
+        if (selectedFile && currentUserId) {
+          const supabase = createClient();
+          const safeName = selectedFile.name.replace(/[^a-zA-Z0-9._-]/g, "_");
+          const path = `${currentUserId}/${selectedTask.id}-${Date.now()}-${safeName}`;
+          const { error: uploadError } = await supabase.storage
+            .from("submissions")
+            .upload(path, selectedFile, { upsert: true });
+
+          if (uploadError) {
+            setFileError(`Upload failed: ${uploadError.message}`);
+            return;
+          }
+          attachmentPath = path;
+        }
+
+        const res = await fetch("/api/student/submissions", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            studentTaskId: selectedTask.id,
+            content: reflection.trim(),
+            attachmentUrl: attachmentPath,
+          }),
+        });
+
+        if (!res.ok) {
+          const err = await res.json();
+          setFileError(err.error ?? "Submission failed. Please try again.");
+          return;
+        }
+      }
+
+      setTasks((prev) =>
+        prev.map((t) =>
+          t.id === selectedTask.id
+            ? {
+                ...t,
+                status: "submitted",
+                dueLabel: "Submitted just now",
+                submissionText: reflection.trim(),
+                submissionFileName: fileName ?? undefined,
+              }
+            : t
+        )
+      );
+      setSelectedTask(null);
+      setReflection("");
+      setSelectedFile(null);
+      setFileName(null);
+      setToast("Progress submitted! Your mentor will review within 8 hours.");
+    } finally {
+      setSubmittingTask(false);
+    }
   }
 
-  function handleSendMessage(e: FormEvent) {
+  async function handleSendMessage(e: FormEvent) {
     e.preventDefault();
     if (!draft.trim()) return;
+
+    const text = draft.trim();
+    if (!previewMode) {
+      if (!currentUserId || !mentorUserId) {
+        setToast("No primary mentor assigned yet.");
+        return;
+      }
+      const supabase = createClient();
+      const { error } = await supabase.from("messages").insert({
+        sender_id: currentUserId,
+        receiver_id: mentorUserId,
+        content: text,
+      });
+      if (error) {
+        setToast("Could not send message.");
+        return;
+      }
+    }
 
     setMessages((prev) => [
       ...prev,
@@ -201,7 +295,7 @@ export function StudentDashboardClient({
         senderName: displayName,
         partnerId: "s-1",
         partnerName: displayName,
-        content: draft.trim(),
+        content: text,
         timeLabel: "Just now",
       },
     ]);
@@ -345,32 +439,42 @@ export function StudentDashboardClient({
                 <p className="text-xs font-bold uppercase tracking-widest text-[#F8DE22] mb-3">
                   Upcoming Session
                 </p>
-                <h3 className="text-lg font-extrabold text-white">
-                  {nextSession.title}
-                </h3>
-                <p className="text-xs text-zinc-400 mt-1">
-                  {nextSession.scheduledLabel} • {nextSession.mentorName}
-                </p>
-                <p className="text-sm text-zinc-300 mt-3 leading-relaxed">
-                  {nextSession.description}
-                </p>
+                {nextSession ? (
+                  <>
+                    <h3 className="text-lg font-extrabold text-white">
+                      {nextSession.title}
+                    </h3>
+                    <p className="text-xs text-zinc-400 mt-1">
+                      {nextSession.scheduledLabel} • {nextSession.mentorName}
+                    </p>
+                    <p className="text-sm text-zinc-300 mt-3 leading-relaxed">
+                      {nextSession.description}
+                    </p>
+                  </>
+                ) : (
+                  <p className="text-sm text-zinc-400 py-4">
+                    No sessions scheduled yet. Your mentor will post the next call here.
+                  </p>
+                )}
               </div>
-              <div className="mt-6">
-                <a
-                  href={nextSession.startsInMinutes <= 10 ? nextSession.meetingLink : undefined}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className={`w-full inline-flex items-center justify-center rounded-xl px-5 py-3 text-sm font-bold transition ${
-                    nextSession.startsInMinutes <= 10
-                      ? "bg-[#03AED2] text-zinc-950 hover:brightness-110"
-                      : "bg-white/5 text-zinc-500 border border-white/10 pointer-events-none"
-                  }`}
-                >
-                  {nextSession.startsInMinutes <= 10
-                    ? `Join Session (Starts in ${nextSession.startsInMinutes} min)`
-                    : "Join opens 10 min before"}
-                </a>
-              </div>
+              {nextSession && (
+                <div className="mt-6">
+                  <a
+                    href={nextSession.startsInMinutes <= 10 ? nextSession.meetingLink : undefined}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className={`w-full inline-flex items-center justify-center rounded-xl px-5 py-3 text-sm font-bold transition ${
+                      nextSession.startsInMinutes <= 10
+                        ? "bg-[#03AED2] text-zinc-950 hover:brightness-110"
+                        : "bg-white/5 text-zinc-500 border border-white/10 pointer-events-none"
+                    }`}
+                  >
+                    {nextSession.startsInMinutes <= 10
+                      ? `Join Session (Starts in ${Math.max(0, nextSession.startsInMinutes)} min)`
+                      : "Join opens 10 min before"}
+                  </a>
+                </div>
+              )}
             </div>
           </div>
 
@@ -469,7 +573,12 @@ export function StudentDashboardClient({
 
       {activeTab === "sessions" && (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-          {MOCK_SESSIONS.map((session) => (
+          {sessions.length === 0 ? (
+            <div className="glass-panel rounded-2xl p-8 text-sm text-zinc-400 md:col-span-2">
+              No sessions scheduled yet.
+            </div>
+          ) : (
+            sessions.map((session) => (
             <div key={session.id} className="glass-panel rounded-2xl p-6 border border-white/10">
               <div className="flex items-center justify-between gap-2 mb-3">
                 <span className="rounded-full bg-[#F8DE22]/15 text-[#F8DE22] border border-[#F8DE22]/30 px-2.5 py-0.5 text-[11px] font-bold uppercase">
@@ -493,7 +602,7 @@ export function StudentDashboardClient({
                 {session.startsInMinutes <= 10 ? "Join Now" : "Opens 10 min before"}
               </a>
             </div>
-          ))}
+          )))}
         </div>
       )}
 
@@ -501,7 +610,7 @@ export function StudentDashboardClient({
         <div className="glass-panel rounded-3xl border border-white/10 flex flex-col h-[calc(100dvh-13.5rem)] min-h-[380px] max-h-[600px] md:h-[560px] overflow-hidden">
           <div className="px-6 py-4 border-b border-white/10 flex items-center justify-between">
             <div>
-              <h3 className="font-extrabold text-white">Aarav Sharma</h3>
+              <h3 className="font-extrabold text-white">{displayMentorName}</h3>
               <p className="text-xs text-zinc-400">Primary Mentor • Text-only safe chat</p>
             </div>
           </div>
@@ -599,7 +708,7 @@ export function StudentDashboardClient({
               Achievement Badges
             </h3>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-              {MOCK_ACHIEVEMENTS.map((badge) => (
+              {achievements.map((badge) => (
                 <div
                   key={badge.id}
                   className={`rounded-2xl border p-5 ${
@@ -622,6 +731,13 @@ export function StudentDashboardClient({
             </div>
           </section>
         </div>
+      )}
+
+      {activeTab === "settings" && (
+        <ChangePasswordCard
+          previewMode={previewMode}
+          onSuccess={(msg) => setToast(msg)}
+        />
       )}
 
       {/* Task Submission Modal (bottom-sheet on mobile) */}
@@ -692,10 +808,10 @@ export function StudentDashboardClient({
                 </button>
                 <button
                   type="submit"
-                  disabled={!reflection.trim()}
+                  disabled={!reflection.trim() || submittingTask}
                   className="rounded-xl bg-[linear-gradient(135deg,#F45B26_0%,#D12052_100%)] px-6 py-2.5 text-sm font-extrabold text-white disabled:opacity-40 cursor-pointer"
                 >
-                  Submit for Review
+                  {submittingTask ? "Submitting..." : "Submit for Review"}
                 </button>
               </div>
             </form>

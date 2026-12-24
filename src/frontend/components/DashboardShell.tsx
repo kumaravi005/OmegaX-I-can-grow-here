@@ -4,7 +4,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import type { LucideIcon } from "lucide-react";
 import { Bell, LogOut, Sparkles } from "lucide-react";
-import { SignOutButton } from "@/components/SignOutButton";
+import { SignOutButton } from "@/frontend/components/SignOutButton";
 
 export interface NavItem {
   id: string;

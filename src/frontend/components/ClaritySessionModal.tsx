@@ -2,11 +2,12 @@
 
 import { useEffect, useState, type FormEvent } from "react";
 import { CheckCircle2, MessageCircle, X } from "lucide-react";
-import { isValidIndianMobile, normalizeMobile } from "@/lib/auth";
+import { isValidIndianMobile, normalizeMobile } from "@/backend/lib/auth";
 
 interface ClaritySessionModalProps {
   open: boolean;
   onClose: () => void;
+  selectedPlan?: string | null;
   whatsappNumber?: string;
 }
 
@@ -16,6 +17,7 @@ const CLASSES = ["8", "9", "10", "11", "12"] as const;
 export function ClaritySessionModal({
   open,
   onClose,
+  selectedPlan = null,
   whatsappNumber = "918789198034",
 }: ClaritySessionModalProps) {
   const [name, setName] = useState("");
@@ -25,6 +27,8 @@ export function ClaritySessionModal({
   const [fatherName, setFatherName] = useState("");
   const [address, setAddress] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+  const [savedToDb, setSavedToDb] = useState(false);
   const [submitted, setSubmitted] = useState(false);
 
   useEffect(() => {
@@ -45,11 +49,12 @@ export function ClaritySessionModal({
 
   function handleResetAndClose() {
     setSubmitted(false);
+    setSavedToDb(false);
     setError(null);
     onClose();
   }
 
-  function handleSubmit(e: FormEvent<HTMLFormElement>) {
+  async function handleSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setError(null);
 
@@ -70,12 +75,40 @@ export function ClaritySessionModal({
       return;
     }
 
-    setSubmitted(true);
+    setSubmitting(true);
+    try {
+      const response = await fetch("/api/leads", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          fullName: name.trim(),
+          classLevel: Number(classLevel),
+          board,
+          mobile,
+          fatherName: fatherName.trim(),
+          address: address.trim(),
+          selectedPlan,
+        }),
+      });
+      if (response.ok) {
+        const result = await response.json();
+        setSavedToDb(Boolean(result.saved));
+      }
+    } catch {
+      // Even if saving fails offline, still let the user send via WhatsApp.
+      setSavedToDb(false);
+    } finally {
+      setSubmitting(false);
+      setSubmitted(true);
+    }
   }
 
   const normalizedPhone = normalizeMobile(mobile);
+  const introLine = selectedPlan
+    ? `Hi OmegaX! I'm interested in the ${selectedPlan} plan (starting with Free Discovery Week).`
+    : `Hi OmegaX! I want to book a Free Career Clarity Session.`;
   const whatsappMessage = encodeURIComponent(
-    `Hi OmegaX! I want to book a Free Career Clarity Session.\n` +
+    `${introLine}\n` +
       `Name: ${name.trim()}\n` +
       `Class: ${classLevel}\n` +
       `Board: ${board}\n` +
@@ -100,13 +133,13 @@ export function ClaritySessionModal({
         <div className="flex items-start justify-between gap-4 mb-5">
           <div>
             <p className="text-[11px] font-bold uppercase tracking-widest text-[#F8DE22]">
-              Free Session
+              {selectedPlan ? `Plan: ${selectedPlan}` : "Free Session"}
             </p>
             <h3
               id="clarity-modal-title"
               className="text-xl sm:text-2xl font-extrabold text-white mt-0.5"
             >
-              Book Career Clarity Session
+              {selectedPlan ? "Join Discovery Week" : "Book Career Clarity Session"}
             </h3>
           </div>
           <button
@@ -126,10 +159,12 @@ export function ClaritySessionModal({
             </div>
             <div>
               <h4 className="text-lg font-extrabold text-white">
-                Request Ready, {name.trim()}!
+                Request {savedToDb ? "Saved" : "Ready"}, {name.trim()}!
               </h4>
               <p className="text-sm text-zinc-400 mt-1.5 leading-relaxed">
-                Tap below to send your details directly on WhatsApp so the OmegaX team can schedule your free session.
+                {savedToDb
+                  ? "Your details are saved with OmegaX. Tap below to message us on WhatsApp for faster scheduling."
+                  : "Tap below to send your details directly on WhatsApp so the OmegaX team can schedule your free session."}
               </p>
             </div>
             <div className="flex flex-col gap-3 pt-2">
@@ -287,9 +322,10 @@ export function ClaritySessionModal({
 
             <button
               type="submit"
-              className="w-full rounded-xl bg-[linear-gradient(135deg,#F45B26_0%,#D12052_100%)] py-3.5 text-sm font-extrabold text-white transition hover:brightness-110 active:scale-[0.99] cursor-pointer shadow-[0_10px_28px_-6px_rgba(244,91,38,0.45)]"
+              disabled={submitting}
+              className="w-full rounded-xl bg-[linear-gradient(135deg,#F45B26_0%,#D12052_100%)] py-3.5 text-sm font-extrabold text-white transition hover:brightness-110 active:scale-[0.99] disabled:opacity-60 cursor-pointer shadow-[0_10px_28px_-6px_rgba(244,91,38,0.45)]"
             >
-              Submit Request
+              {submitting ? "Submitting..." : "Submit Request"}
             </button>
           </form>
         )}

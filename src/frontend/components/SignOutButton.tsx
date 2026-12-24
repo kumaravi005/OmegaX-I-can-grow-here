@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { LogOut } from "lucide-react";
-import { createClient } from "@/lib/supabase/client";
+import { createClient } from "@/backend/supabase/client";
 
 export function SignOutButton() {
   const router = useRouter();

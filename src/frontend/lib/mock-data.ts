@@ -10,6 +10,7 @@ export type TaskStatus = "assigned" | "submitted" | "reviewed" | "overdue";
 
 export interface StudentSummary {
   id: string;
+  userId?: string;
   fullName: string;
   mobile: string;
   classLevel: number;
@@ -24,6 +25,7 @@ export interface StudentSummary {
 
 export interface MentorSummary {
   id: string;
+  userId?: string;
   fullName: string;
   mobile: string;
   expertise: string[];

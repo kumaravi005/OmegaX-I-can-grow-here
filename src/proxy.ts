@@ -1,6 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
-import { getDashboardPathForRole, isUserRole, type UserRole } from "@/lib/auth";
+import { getDashboardPathForRole, isUserRole, type UserRole } from "@/backend/lib/auth";
+import { isPreviewModeAllowed, isSupabaseConfigured } from "@/backend/supabase/env";
 
 const PROTECTED_PREFIXES: { prefix: string; role: UserRole }[] = [
   { prefix: "/student", role: "student" },
@@ -17,8 +18,12 @@ export async function proxy(request: NextRequest) {
     (entry) => pathname === entry.prefix || pathname.startsWith(`${entry.prefix}/`)
   );
 
-  // Preview Mode: when Supabase env vars are not configured yet, allow viewing all frontend dashboards.
-  if (!supabaseUrl || !supabaseAnonKey) {
+  // In local dev without Supabase keys, allow Preview Mode on dashboards.
+  // In production, fail closed so protected routes are never publicly exposed.
+  if (!isSupabaseConfigured() || !supabaseUrl || !supabaseAnonKey) {
+    if (matchedRoute && !isPreviewModeAllowed()) {
+      return NextResponse.redirect(new URL("/login?config=missing", request.url));
+    }
     return NextResponse.next();
   }
 

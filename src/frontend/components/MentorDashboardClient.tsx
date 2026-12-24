@@ -10,11 +10,14 @@ import {
   MessageSquare,
   Plus,
   Send,
+  Settings,
   Users,
   X,
 } from "lucide-react";
-import { DashboardShell, type NavItem } from "@/components/DashboardShell";
-import { Toast } from "@/components/Toast";
+import { DashboardShell, type NavItem } from "@/frontend/components/DashboardShell";
+import { ChangePasswordCard } from "@/frontend/components/ChangePasswordCard";
+import { Toast } from "@/frontend/components/Toast";
+import { createClient } from "@/backend/supabase/client";
 import {
   MOCK_MENTORS,
   MOCK_MESSAGES,
@@ -26,28 +29,46 @@ import {
   type SessionItem,
   type StudentSummary,
   type TaskItem,
-} from "@/lib/mock-data";
+} from "@/frontend/lib/mock-data";
 
 interface MentorDashboardClientProps {
+  currentUserId?: string;
+  mentorId?: string;
   mentorName?: string;
-  assignedCount?: number;
+  initialStudents?: StudentSummary[];
+  initialTasks?: TaskItem[];
+  initialSessions?: SessionItem[];
+  initialMessages?: ChatMessage[];
   previewMode?: boolean;
 }
 
 export function MentorDashboardClient({
+  currentUserId,
+  mentorId,
   mentorName,
+  initialStudents,
+  initialTasks,
+  initialSessions,
+  initialMessages,
   previewMode = false,
 }: MentorDashboardClientProps) {
-  const displayName = mentorName || MOCK_MENTORS[0].fullName;
-  const students = MOCK_STUDENTS.filter((s) => s.assignedMentorId === "m-1");
+  const displayName = mentorName || (previewMode ? MOCK_MENTORS[0].fullName : "Mentor");
+  const students: StudentSummary[] = previewMode
+    ? MOCK_STUDENTS.filter((s) => s.assignedMentorId === "m-1")
+    : (initialStudents ?? []);
 
   const [activeTab, setActiveTab] = useState("queue");
-  const [tasks, setTasks] = useState<TaskItem[]>(MOCK_TASKS);
-  const [sessions, setSessions] = useState<SessionItem[]>(MOCK_SESSIONS);
+  const [tasks, setTasks] = useState<TaskItem[]>(
+    previewMode ? MOCK_TASKS : (initialTasks ?? [])
+  );
+  const [sessions, setSessions] = useState<SessionItem[]>(
+    previewMode ? MOCK_SESSIONS : (initialSessions ?? [])
+  );
 
   // Review modal state
   const [reviewTask, setReviewTask] = useState<TaskItem | null>(null);
   const [feedback, setFeedback] = useState("");
+  const [reviewSubmitting, setReviewSubmitting] = useState(false);
 
   // Assign task modal state
   const [assignStudent, setAssignStudent] = useState<StudentSummary | null>(null);
@@ -55,6 +76,7 @@ export function MentorDashboardClient({
   const [taskDesc, setTaskDesc] = useState("");
   const [taskCategory, setTaskCategory] = useState("Communication");
   const [deadlineDays, setDeadlineDays] = useState("3");
+  const [assignSubmitting, setAssignSubmitting] = useState(false);
 
   // Session form state
   const [sessionTitle, setSessionTitle] = useState("");
@@ -63,8 +85,10 @@ export function MentorDashboardClient({
   const [sessionWhen, setSessionWhen] = useState("");
 
   // Chat state
-  const [selectedStudentId, setSelectedStudentId] = useState(students[0]?.id ?? "s-1");
-  const [messages, setMessages] = useState<ChatMessage[]>(MOCK_MESSAGES);
+  const [selectedStudentId, setSelectedStudentId] = useState(students[0]?.id ?? "");
+  const [messages, setMessages] = useState<ChatMessage[]>(
+    previewMode ? MOCK_MESSAGES : (initialMessages ?? [])
+  );
   const [draft, setDraft] = useState("");
   const [toast, setToast] = useState<string | null>(null);
 
@@ -98,63 +122,167 @@ export function MentorDashboardClient({
     { id: "students", label: "Students", icon: Users },
     { id: "sessions", label: "Sessions", icon: Calendar },
     { id: "chat", label: "Chat", icon: MessageSquare },
+    { id: "settings", label: "Account", icon: Settings },
   ];
 
-  function handleReviewSubmit(e: FormEvent) {
+  async function handleReviewSubmit(e: FormEvent) {
     e.preventDefault();
     if (!reviewTask || !feedback.trim()) return;
 
-    setTasks((prev) =>
-      prev.map((t) =>
-        t.id === reviewTask.id
-          ? {
-              ...t,
-              status: "reviewed",
-              mentorFeedback: feedback.trim(),
-              reviewedAt: "Just now",
-              dueLabel: "Reviewed just now",
-            }
-          : t
-      )
-    );
-    setReviewTask(null);
-    setFeedback("");
-    setToast("Submission marked as reviewed.");
+    setReviewSubmitting(true);
+    try {
+      if (!previewMode) {
+        const res = await fetch("/api/mentor/review", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            studentTaskId: reviewTask.id,
+            feedback: feedback.trim(),
+          }),
+        });
+        if (!res.ok) {
+          const err = await res.json();
+          setToast(err.error ?? "Failed to save review.");
+          return;
+        }
+      }
+
+      setTasks((prev) =>
+        prev.map((t) =>
+          t.id === reviewTask.id
+            ? {
+                ...t,
+                status: "reviewed",
+                mentorFeedback: feedback.trim(),
+                reviewedAt: "Just now",
+                dueLabel: "Reviewed just now",
+              }
+            : t
+        )
+      );
+      setReviewTask(null);
+      setFeedback("");
+      setToast("Submission marked as reviewed (+25 pts awarded).");
+    } finally {
+      setReviewSubmitting(false);
+    }
   }
 
-  function handleAssignSubmit(e: FormEvent) {
+  async function handleAssignSubmit(e: FormEvent) {
     e.preventDefault();
     if (!assignStudent || !taskTitle.trim()) return;
 
-    const newTask: TaskItem = {
-      id: `t-${Date.now()}`,
-      title: taskTitle.trim(),
-      description: taskDesc.trim() || "Complete the assigned task and submit a short reflection.",
-      category: taskCategory,
-      taskType: "custom",
-      status: "assigned",
-      dueLabel: `Due in ${deadlineDays} days`,
-      deadlineIso: new Date(
-        Date.now() + Number(deadlineDays) * 24 * 60 * 60 * 1000
-      ).toISOString(),
-      studentId: assignStudent.id,
-      studentName: assignStudent.fullName,
-    };
+    const deadlineIso = new Date(
+      Date.now() + Number(deadlineDays) * 24 * 60 * 60 * 1000
+    ).toISOString();
+    const description =
+      taskDesc.trim() || "Complete the assigned task and submit a short reflection.";
 
-    setTasks((prev) => [newTask, ...prev]);
-    setAssignStudent(null);
-    setTaskTitle("");
-    setTaskDesc("");
-    setToast(`Task assigned to ${assignStudent.fullName}.`);
+    setAssignSubmitting(true);
+    try {
+      let assignedId = `t-${Date.now()}`;
+
+      if (!previewMode) {
+        if (!mentorId) {
+          setToast("Mentor profile missing.");
+          return;
+        }
+        const supabase = createClient();
+        const { data: taskRow, error: taskError } = await supabase
+          .from("tasks")
+          .insert({
+            title: taskTitle.trim(),
+            description,
+            category: taskCategory,
+            task_type: "custom",
+            created_by_mentor: mentorId,
+          })
+          .select("id")
+          .single();
+
+        if (taskError || !taskRow) {
+          setToast(taskError?.message ?? "Could not create task.");
+          return;
+        }
+
+        const { data: stRow, error: assignError } = await supabase
+          .from("student_tasks")
+          .insert({
+            task_id: taskRow.id,
+            student_id: assignStudent.id,
+            assigned_by: mentorId,
+            status: "assigned",
+            deadline: deadlineIso,
+          })
+          .select("id")
+          .single();
+
+        if (assignError || !stRow) {
+          setToast(assignError?.message ?? "Could not assign task.");
+          return;
+        }
+        assignedId = stRow.id;
+      }
+
+      const newTask: TaskItem = {
+        id: assignedId,
+        title: taskTitle.trim(),
+        description,
+        category: taskCategory,
+        taskType: "custom",
+        status: "assigned",
+        dueLabel: `Due in ${deadlineDays} days`,
+        deadlineIso,
+        studentId: assignStudent.id,
+        studentName: assignStudent.fullName,
+      };
+
+      setTasks((prev) => [newTask, ...prev]);
+      setAssignStudent(null);
+      setTaskTitle("");
+      setTaskDesc("");
+      setToast(`Task assigned to ${assignStudent.fullName}.`);
+    } finally {
+      setAssignSubmitting(false);
+    }
   }
 
-  function handleCreateSession(e: FormEvent) {
+  async function handleCreateSession(e: FormEvent) {
     e.preventDefault();
     if (!sessionTitle.trim() || !sessionLink.trim()) return;
 
+    const scheduledAt = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
+    let createdId = `ses-${Date.now()}`;
+
+    if (!previewMode) {
+      if (!mentorId) {
+        setToast("Mentor profile missing.");
+        return;
+      }
+      const supabase = createClient();
+      const { data: sessionRow, error } = await supabase
+        .from("sessions")
+        .insert({
+          mentor_id: mentorId,
+          title: sessionTitle.trim(),
+          description: sessionWhen.trim() || "Scheduled mentorship session.",
+          session_type: sessionType,
+          meeting_link: sessionLink.trim(),
+          scheduled_at: scheduledAt,
+        })
+        .select("id")
+        .single();
+
+      if (error || !sessionRow) {
+        setToast(error?.message ?? "Could not schedule session.");
+        return;
+      }
+      createdId = sessionRow.id;
+    }
+
     setSessions((prev) => [
       {
-        id: `ses-${Date.now()}`,
+        id: createdId,
         title: sessionTitle.trim(),
         description: "Scheduled mentorship session.",
         sessionType,
@@ -171,11 +299,29 @@ export function MentorDashboardClient({
     setToast("Session scheduled successfully.");
   }
 
-  function handleSendChat(e: FormEvent) {
+  async function handleSendChat(e: FormEvent) {
     e.preventDefault();
     if (!draft.trim()) return;
     const target = students.find((s) => s.id === selectedStudentId);
     if (!target) return;
+
+    const text = draft.trim();
+    if (!previewMode) {
+      if (!currentUserId || !target.userId) {
+        setToast("Cannot send message to this student.");
+        return;
+      }
+      const supabase = createClient();
+      const { error } = await supabase.from("messages").insert({
+        sender_id: currentUserId,
+        receiver_id: target.userId,
+        content: text,
+      });
+      if (error) {
+        setToast("Could not send message.");
+        return;
+      }
+    }
 
     setMessages((prev) => [
       ...prev,
@@ -185,7 +331,7 @@ export function MentorDashboardClient({
         senderName: displayName,
         partnerId: target.id,
         partnerName: target.fullName,
-        content: draft.trim(),
+        content: text,
         timeLabel: "Just now",
       },
     ]);
@@ -517,6 +663,13 @@ export function MentorDashboardClient({
         </div>
       )}
 
+      {activeTab === "settings" && (
+        <ChangePasswordCard
+          previewMode={previewMode}
+          onSuccess={(msg) => setToast(msg)}
+        />
+      )}
+
       {/* Review Submission Modal (bottom-sheet on mobile) */}
       {reviewTask && (
         <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/75 backdrop-blur-sm p-0 sm:p-4">
@@ -560,10 +713,10 @@ export function MentorDashboardClient({
                 </button>
                 <button
                   type="submit"
-                  disabled={!feedback.trim()}
+                  disabled={!feedback.trim() || reviewSubmitting}
                   className="rounded-xl bg-[linear-gradient(135deg,#F45B26_0%,#D12052_100%)] px-5 py-2.5 text-sm font-bold text-white disabled:opacity-40 cursor-pointer"
                 >
-                  Mark Reviewed
+                  {reviewSubmitting ? "Saving..." : "Mark Reviewed"}
                 </button>
               </div>
             </form>
@@ -659,9 +812,10 @@ export function MentorDashboardClient({
                 </button>
                 <button
                   type="submit"
-                  className="rounded-xl bg-[linear-gradient(135deg,#F45B26_0%,#D12052_100%)] px-5 py-2.5 text-sm font-bold text-white cursor-pointer"
+                  disabled={assignSubmitting}
+                  className="rounded-xl bg-[linear-gradient(135deg,#F45B26_0%,#D12052_100%)] px-5 py-2.5 text-sm font-bold text-white disabled:opacity-60 cursor-pointer"
                 >
-                  Assign Task
+                  {assignSubmitting ? "Assigning..." : "Assign Task"}
                 </button>
               </div>
             </form>

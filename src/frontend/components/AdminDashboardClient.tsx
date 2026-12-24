@@ -3,6 +3,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import {
   AlertTriangle,
+  Inbox,
   KeyRound,
   Link2,
   MessageSquare,
@@ -12,36 +13,105 @@ import {
   Users,
   X,
 } from "lucide-react";
-import { DashboardShell, type NavItem } from "@/components/DashboardShell";
-import { AdminCreateUserForm } from "@/components/AdminCreateUserForm";
-import { Toast } from "@/components/Toast";
+import { DashboardShell, type NavItem } from "@/frontend/components/DashboardShell";
+import { AdminCreateUserForm } from "@/frontend/components/AdminCreateUserForm";
+import { Toast } from "@/frontend/components/Toast";
 import {
   MOCK_MENTORS,
   MOCK_MESSAGES,
   MOCK_STUDENTS,
+  type MentorSummary,
   type StudentSummary,
-} from "@/lib/mock-data";
+} from "@/frontend/lib/mock-data";
+
+export interface AdminLeadItem {
+  id: string;
+  fullName: string;
+  classLevel: number;
+  board: string;
+  mobile: string;
+  fatherName: string;
+  address: string;
+  selectedPlan?: string | null;
+  status: "new" | "contacted" | "converted" | "archived";
+  createdAt: string;
+}
+
+export interface AdminAuditMessage {
+  id: string;
+  senderName: string;
+  senderRole: string;
+  partnerName: string;
+  content: string;
+  timeLabel: string;
+}
 
 interface AdminDashboardClientProps {
-  studentCount?: number;
-  mentorCount?: number;
+  initialStudents?: StudentSummary[];
+  initialMentors?: MentorSummary[];
+  initialLeads?: AdminLeadItem[];
+  initialAuditMessages?: AdminAuditMessage[];
+  slaAlertsCount?: number;
   previewMode?: boolean;
 }
 
+const PREVIEW_LEADS: AdminLeadItem[] = [
+  {
+    id: "lead-1",
+    fullName: "Aman Kumar",
+    classLevel: 10,
+    board: "BSEB",
+    mobile: "9876543211",
+    fatherName: "Rajesh Kumar",
+    address: "Kankarbagh, Patna",
+    selectedPlan: "3-Month Growth Pass (₹1499 / 3 months)",
+    status: "new",
+    createdAt: "Today",
+  },
+];
+
 export function AdminDashboardClient({
+  initialStudents,
+  initialMentors,
+  initialLeads,
+  initialAuditMessages,
+  slaAlertsCount,
   previewMode = false,
 }: AdminDashboardClientProps) {
   const [activeTab, setActiveTab] = useState("overview");
-  const [students, setStudents] = useState<StudentSummary[]>(MOCK_STUDENTS);
-  const [mentors] = useState(MOCK_MENTORS);
+  const [students, setStudents] = useState<StudentSummary[]>(
+    previewMode ? MOCK_STUDENTS : (initialStudents ?? [])
+  );
+  const [mentors] = useState<MentorSummary[]>(
+    previewMode ? MOCK_MENTORS : (initialMentors ?? [])
+  );
+  const [leads, setLeads] = useState<AdminLeadItem[]>(
+    previewMode ? PREVIEW_LEADS : (initialLeads ?? [])
+  );
+  const auditMessages: AdminAuditMessage[] = previewMode
+    ? MOCK_MESSAGES.map((m) => ({
+        id: m.id,
+        senderName: m.senderName,
+        senderRole: m.senderRole,
+        partnerName: m.partnerName,
+        content: m.content,
+        timeLabel: m.timeLabel,
+      }))
+    : (initialAuditMessages ?? []);
+
   const [userTableTab, setUserTableTab] = useState<"students" | "mentors">("students");
   const [search, setSearch] = useState("");
   const [selectedMentorByStudent, setSelectedMentorByStudent] = useState<Record<string, string>>({});
 
   // Reset password modal state
-  const [resetTarget, setResetTarget] = useState<{ id: string; name: string; mobile: string } | null>(null);
+  const [resetTarget, setResetTarget] = useState<{
+    userId: string;
+    name: string;
+    mobile: string;
+  } | null>(null);
   const [newPassword, setNewPassword] = useState("");
   const [resetMessage, setResetMessage] = useState<string | null>(null);
+  const [resetSubmitting, setResetSubmitting] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
 
   useEffect(() => {
@@ -65,23 +135,62 @@ export function AdminDashboardClient({
   }, [resetTarget]);
 
   const unassignedStudents = students.filter((s) => !s.assignedMentorId);
+  const newLeadsCount = leads.filter((l) => l.status === "new").length;
+  const displaySlaAlerts = previewMode ? 1 : (slaAlertsCount ?? 0);
 
   const navItems: NavItem[] = [
-    { id: "overview", label: "Overview", icon: ShieldAlert, badge: unassignedStudents.length },
+    { id: "overview", label: "Overview", icon: ShieldAlert, badge: displaySlaAlerts },
+    { id: "leads", label: "Leads", icon: Inbox, badge: newLeadsCount },
     { id: "create", label: "Create User", icon: UserPlus },
     { id: "users", label: "Users", icon: Users },
     { id: "assign", label: "Assign", icon: Link2, badge: unassignedStudents.length },
-    { id: "audit", label: "Chat Audit", icon: MessageSquare },
+    { id: "audit", label: "Audit", icon: MessageSquare },
   ];
 
-  function handleAssignMentor(studentId: string) {
+  async function handleAssignMentor(studentId: string) {
     const mentorId = selectedMentorByStudent[studentId] || mentors[0]?.id;
     if (!mentorId) return;
+
+    if (!previewMode) {
+      const res = await fetch("/api/admin/assignments", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ studentId, mentorId }),
+      });
+      if (!res.ok) {
+        const err = await res.json();
+        setToast(err.error ?? "Failed to assign mentor.");
+        return;
+      }
+    }
+
     setStudents((prev) =>
       prev.map((s) => (s.id === studentId ? { ...s, assignedMentorId: mentorId } : s))
     );
     const mentorName = mentors.find((m) => m.id === mentorId)?.fullName ?? "mentor";
     setToast(`Student assigned to ${mentorName}.`);
+  }
+
+  async function handleLeadStatusChange(
+    leadId: string,
+    status: AdminLeadItem["status"]
+  ) {
+    if (!previewMode) {
+      const res = await fetch("/api/leads", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: leadId, status }),
+      });
+      if (!res.ok) {
+        setToast("Could not update lead status.");
+        return;
+      }
+    }
+
+    setLeads((prev) =>
+      prev.map((l) => (l.id === leadId ? { ...l, status } : l))
+    );
+    setToast(`Lead marked as ${status}.`);
   }
 
   async function handleResetPassword(e: FormEvent) {
@@ -94,18 +203,24 @@ export function AdminDashboardClient({
       return;
     }
 
-    const res = await fetch("/api/admin/users", {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ userId: resetTarget.id, newPassword }),
-    });
-    const data = await res.json();
-    if (!res.ok) {
-      setResetMessage(data.error ?? "Failed to reset password.");
-      return;
+    setResetSubmitting(true);
+    setResetMessage(null);
+    try {
+      const res = await fetch("/api/admin/users", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ userId: resetTarget.userId, newPassword }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setResetMessage(data.error ?? "Failed to reset password.");
+        return;
+      }
+      setResetMessage(`Password updated for +91 ${resetTarget.mobile}.`);
+      setNewPassword("");
+    } finally {
+      setResetSubmitting(false);
     }
-    setResetMessage(`Password updated for +91 ${resetTarget.mobile}.`);
-    setNewPassword("");
   }
 
   const filteredStudents = students.filter(
@@ -126,7 +241,7 @@ export function AdminDashboardClient({
       roleLabel="Core Admin"
       roleAccent="#D12052"
       title="OmegaX Control Center"
-      subtitle="Manage accounts (mobile + password), SLA alerts, mentor assignments, and chat audits."
+      subtitle="Manage accounts (mobile + password), leads, SLA alerts, assignments, and chat audits."
       navItems={navItems}
       activeTab={activeTab}
       onTabChange={setActiveTab}
@@ -153,17 +268,19 @@ export function AdminDashboardClient({
             </div>
             <div className="glass-panel rounded-2xl p-5">
               <p className="text-xs font-semibold uppercase tracking-wider text-zinc-500">
-                Unassigned
+                New Leads
               </p>
               <p className="text-3xl font-black text-[#F45B26] mt-2">
-                {unassignedStudents.length}
+                {newLeadsCount}
               </p>
             </div>
             <div className="glass-panel rounded-2xl p-5">
               <p className="text-xs font-semibold uppercase tracking-wider text-zinc-500">
                 SLA Alerts
               </p>
-              <p className="text-3xl font-black text-[#D12052] mt-2">2</p>
+              <p className="text-3xl font-black text-[#D12052] mt-2">
+                {displaySlaAlerts}
+              </p>
             </div>
           </div>
 
@@ -172,21 +289,106 @@ export function AdminDashboardClient({
               <AlertTriangle className="h-5 w-5 text-[#D12052]" />
               Active Alerts
             </h2>
-            <div className="space-y-3">
-              <div className="rounded-xl border border-[#D12052]/35 bg-[#D12052]/10 px-4 py-3 text-sm text-rose-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                <span>
-                  <strong>SLA approaching:</strong> Ankit Yadav&apos;s submission has 1.8h left before the 8-hour review SLA.
-                </span>
-                <span className="text-xs font-bold uppercase text-[#F8DE22]">Mentor: Aarav Sharma</span>
+            {displaySlaAlerts === 0 && unassignedStudents.length === 0 ? (
+              <p className="text-sm text-zinc-400">
+                No urgent alerts right now. Everything is running smoothly.
+              </p>
+            ) : (
+              <div className="space-y-3">
+                {displaySlaAlerts > 0 && (
+                  <div className="rounded-xl border border-[#D12052]/35 bg-[#D12052]/10 px-4 py-3 text-sm text-rose-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <span>
+                      <strong>8-Hour SLA alert:</strong> {displaySlaAlerts} submission(s) waiting over 6 hours for mentor review.
+                    </span>
+                  </div>
+                )}
+                {unassignedStudents.length > 0 && (
+                  <div className="rounded-xl border border-[#F8DE22]/30 bg-[#F8DE22]/10 px-4 py-3 text-sm text-[#F8DE22] flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <span>
+                      <strong>{unassignedStudents.length} unassigned student(s)</strong> waiting for a primary mentor.
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setActiveTab("assign")}
+                      className="text-xs font-black underline cursor-pointer"
+                    >
+                      Assign now
+                    </button>
+                  </div>
+                )}
               </div>
-              <div className="rounded-xl border border-[#F8DE22]/30 bg-[#F8DE22]/10 px-4 py-3 text-sm text-[#F8DE22] flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                <span>
-                  <strong>Inactive student:</strong> Priya Singh has not opened OmegaX for 4 days.
-                </span>
-                <span className="text-xs font-bold uppercase">Class 9 • Muzaffarpur</span>
-              </div>
-            </div>
+            )}
           </section>
+        </div>
+      )}
+
+      {activeTab === "leads" && (
+        <div className="space-y-4">
+          <h2 className="text-lg font-extrabold text-white">
+            Career Clarity &amp; Discovery Week Leads
+          </h2>
+          {leads.length === 0 ? (
+            <div className="glass-panel rounded-2xl p-8 text-center text-sm text-zinc-400">
+              No leads submitted yet.
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {leads.map((lead) => (
+                <div
+                  key={lead.id}
+                  className="glass-panel rounded-2xl p-5 border border-white/10 space-y-3"
+                >
+                  <div className="flex items-start justify-between gap-3">
+                    <div>
+                      <h3 className="font-extrabold text-white">{lead.fullName}</h3>
+                      <p className="text-xs text-zinc-400">
+                        Class {lead.classLevel} • {lead.board} • +91 {lead.mobile}
+                      </p>
+                    </div>
+                    <select
+                      value={lead.status}
+                      onChange={(e) =>
+                        handleLeadStatusChange(
+                          lead.id,
+                          e.target.value as AdminLeadItem["status"]
+                        )
+                      }
+                      className="rounded-lg bg-zinc-950 border border-white/15 px-2.5 py-1 text-xs font-bold text-zinc-200 capitalize"
+                    >
+                      <option value="new">New</option>
+                      <option value="contacted">Contacted</option>
+                      <option value="converted">Converted</option>
+                      <option value="archived">Archived</option>
+                    </select>
+                  </div>
+                  <div className="text-xs text-zinc-300 space-y-1">
+                    <p>
+                      <span className="text-zinc-500">Father:</span> {lead.fatherName}
+                    </p>
+                    <p>
+                      <span className="text-zinc-500">Address:</span> {lead.address}
+                    </p>
+                    {lead.selectedPlan && (
+                      <p className="text-[#F8DE22] font-semibold">
+                        Plan: {lead.selectedPlan}
+                      </p>
+                    )}
+                  </div>
+                  <div className="flex items-center justify-between pt-2 border-t border-white/5 text-xs">
+                    <span className="text-zinc-500">{lead.createdAt}</span>
+                    <a
+                      href={`https://wa.me/91${lead.mobile}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="font-bold text-[#25D366] hover:underline"
+                    >
+                      WhatsApp Student
+                    </a>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
       )}
 
@@ -198,11 +400,12 @@ export function AdminDashboardClient({
                 setStudents((prev) => [
                   {
                     id: user.id,
+                    userId: user.id,
                     fullName: user.fullName,
                     mobile: user.phone,
                     classLevel: 10,
-                    schoolName: "Pending",
-                    city: "India",
+                    schoolName: "",
+                    city: "",
                     growthLevel: "Explorer",
                     consistencyScore: 0,
                     streakDays: 0,
@@ -269,7 +472,7 @@ export function AdminDashboardClient({
                       <p className="font-bold text-white truncate">{student.fullName}</p>
                       <p className="text-xs font-mono text-zinc-400">+91 {student.mobile}</p>
                       <p className="text-[11px] text-zinc-500 mt-1">
-                        Class {student.classLevel} • {student.city} •{" "}
+                        Class {student.classLevel} • {student.city || "India"} •{" "}
                         <span className="text-[#F8DE22] font-semibold">
                           {student.growthLevel}
                         </span>
@@ -279,7 +482,7 @@ export function AdminDashboardClient({
                       type="button"
                       onClick={() => {
                         setResetTarget({
-                          id: student.id,
+                          userId: student.userId ?? student.id,
                           name: student.fullName,
                           mobile: student.mobile,
                         });
@@ -309,7 +512,7 @@ export function AdminDashboardClient({
                       type="button"
                       onClick={() => {
                         setResetTarget({
-                          id: mentor.id,
+                          userId: mentor.userId ?? mentor.id,
                           name: mentor.fullName,
                           mobile: mentor.mobile,
                         });
@@ -344,7 +547,7 @@ export function AdminDashboardClient({
                       <td className="py-3.5 pr-4 font-bold text-white">{student.fullName}</td>
                       <td className="py-3.5 pr-4 font-mono text-xs">+91 {student.mobile}</td>
                       <td className="py-3.5 pr-4 text-xs">
-                        Class {student.classLevel} • {student.city}
+                        Class {student.classLevel} • {student.city || "India"}
                       </td>
                       <td className="py-3.5 pr-4">
                         <span className="rounded-full bg-[#F8DE22]/15 text-[#F8DE22] px-2.5 py-0.5 text-[11px] font-bold">
@@ -356,7 +559,7 @@ export function AdminDashboardClient({
                           type="button"
                           onClick={() => {
                             setResetTarget({
-                              id: student.id,
+                              userId: student.userId ?? student.id,
                               name: student.fullName,
                               mobile: student.mobile,
                             });
@@ -394,7 +597,7 @@ export function AdminDashboardClient({
                           type="button"
                           onClick={() => {
                             setResetTarget({
-                              id: mentor.id,
+                              userId: mentor.userId ?? mentor.id,
                               name: mentor.fullName,
                               mobile: mentor.mobile,
                             });
@@ -425,6 +628,10 @@ export function AdminDashboardClient({
             <div className="glass-panel rounded-2xl p-8 text-center text-sm text-zinc-400">
               All students are currently assigned to a mentor!
             </div>
+          ) : mentors.length === 0 ? (
+            <div className="glass-panel rounded-2xl p-8 text-center text-sm text-zinc-400">
+              Create at least one mentor account first before assigning students.
+            </div>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               {unassignedStudents.map((student) => (
@@ -437,7 +644,7 @@ export function AdminDashboardClient({
                       {student.fullName}
                     </h3>
                     <p className="text-xs text-zinc-400">
-                      Class {student.classLevel} • {student.schoolName} • {student.city}
+                      Class {student.classLevel} • {student.schoolName || "School"} • {student.city || "India"}
                     </p>
                   </div>
                   <div className="flex flex-col sm:flex-row gap-3">
@@ -453,7 +660,7 @@ export function AdminDashboardClient({
                     >
                       {mentors.map((mentor) => (
                         <option key={mentor.id} value={mentor.id}>
-                          {mentor.fullName} ({mentor.expertise[0]})
+                          {mentor.fullName} ({mentor.expertise[0] || "Mentor"})
                         </option>
                       ))}
                     </select>
@@ -477,24 +684,28 @@ export function AdminDashboardClient({
           <h2 className="text-lg font-extrabold text-white">
             Chat Audit Log (Read-Only)
           </h2>
-          <div className="space-y-3">
-            {MOCK_MESSAGES.map((msg) => (
-              <div
-                key={msg.id}
-                className="rounded-xl bg-white/[0.03] border border-white/5 px-4 py-3 text-sm"
-              >
-                <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-zinc-500 mb-1">
-                  <span>
-                    <strong className="text-zinc-200">{msg.senderName}</strong>{" "}
-                    <span className="capitalize">({msg.senderRole})</span> →{" "}
-                    <strong className="text-zinc-300">{msg.partnerName}</strong>
-                  </span>
-                  <span>{msg.timeLabel}</span>
+          {auditMessages.length === 0 ? (
+            <p className="text-sm text-zinc-400">No messages exchanged yet.</p>
+          ) : (
+            <div className="space-y-3">
+              {auditMessages.map((msg) => (
+                <div
+                  key={msg.id}
+                  className="rounded-xl bg-white/[0.03] border border-white/5 px-4 py-3 text-sm"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-zinc-500 mb-1">
+                    <span>
+                      <strong className="text-zinc-200">{msg.senderName}</strong>{" "}
+                      <span className="capitalize">({msg.senderRole})</span> →{" "}
+                      <strong className="text-zinc-300">{msg.partnerName}</strong>
+                    </span>
+                    <span>{msg.timeLabel}</span>
+                  </div>
+                  <p className="text-zinc-200">{msg.content}</p>
                 </div>
-                <p className="text-zinc-200">{msg.content}</p>
-              </div>
-            ))}
-          </div>
+              ))}
+            </div>
+          )}
         </div>
       )}
 
@@ -543,15 +754,17 @@ export function AdminDashboardClient({
                 </button>
                 <button
                   type="submit"
-                  className="rounded-xl bg-[linear-gradient(135deg,#F45B26_0%,#D12052_100%)] px-5 py-2.5 text-sm font-bold text-white cursor-pointer"
+                  disabled={resetSubmitting}
+                  className="rounded-xl bg-[linear-gradient(135deg,#F45B26_0%,#D12052_100%)] px-5 py-2.5 text-sm font-bold text-white disabled:opacity-60 cursor-pointer"
                 >
-                  Save Password
+                  {resetSubmitting ? "Saving..." : "Save Password"}
                 </button>
               </div>
             </form>
           </div>
         </div>
       )}
+
       <Toast message={toast} onDismiss={() => setToast(null)} />
     </DashboardShell>
   );
