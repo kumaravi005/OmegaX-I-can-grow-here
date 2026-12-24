@@ -2,6 +2,11 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { createClient } from "@/backend/supabase/server";
 import { createAdminClient } from "@/backend/supabase/admin";
+import {
+  awardStudentAchievements,
+  createNotification,
+  updateStudentActivityAndStreak,
+} from "@/backend/lib/notifications";
 
 const submissionSchema = z.object({
   studentTaskId: z.string().uuid("Valid studentTaskId is required"),
@@ -37,7 +42,7 @@ export async function POST(request: Request) {
     const admin = createAdminClient();
     const { data: studentProfile } = await admin
       .from("student_profiles")
-      .select("id")
+      .select("id, full_name")
       .eq("user_id", user.id)
       .single();
 
@@ -47,7 +52,7 @@ export async function POST(request: Request) {
 
     const { data: studentTask } = await admin
       .from("student_tasks")
-      .select("id, student_id")
+      .select("id, student_id, assigned_by, tasks(title)")
       .eq("id", parsed.data.studentTaskId)
       .single();
 
@@ -70,6 +75,29 @@ export async function POST(request: Request) {
       .from("student_tasks")
       .update({ status: "submitted" })
       .eq("id", studentTask.id);
+
+    await updateStudentActivityAndStreak(admin, studentProfile.id);
+    await awardStudentAchievements(admin, studentProfile.id);
+
+    if (studentTask.assigned_by) {
+      const { data: mentor } = await admin
+        .from("mentors")
+        .select("user_id")
+        .eq("id", studentTask.assigned_by)
+        .maybeSingle();
+
+      if (mentor?.user_id) {
+        const taskObj = Array.isArray(studentTask.tasks)
+          ? studentTask.tasks[0]
+          : studentTask.tasks;
+        await createNotification(admin, {
+          userId: mentor.user_id,
+          type: "submission_received",
+          title: `Submission: ${studentProfile.full_name}`,
+          message: `Submitted "${taskObj?.title ?? "a task"}" — review within 8 hours.`,
+        });
+      }
+    }
 
     return NextResponse.json({ submitted: true }, { status: 201 });
   } catch (err) {

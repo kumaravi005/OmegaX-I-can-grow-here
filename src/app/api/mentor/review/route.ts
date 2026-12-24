@@ -2,22 +2,16 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { createClient } from "@/backend/supabase/server";
 import { createAdminClient } from "@/backend/supabase/admin";
-import { GROWTH_LEVELS } from "@/frontend/lib/mock-data";
+import {
+  awardStudentAchievements,
+  computeGrowthLevel,
+  createNotification,
+} from "@/backend/lib/notifications";
 
 const reviewSchema = z.object({
   studentTaskId: z.string().uuid("Valid studentTaskId is required"),
   feedback: z.string().trim().min(1, "Feedback is required").max(3000),
 });
-
-function computeGrowthLevel(score: number) {
-  let result = GROWTH_LEVELS[0].level;
-  for (const tier of GROWTH_LEVELS) {
-    if (score >= tier.minPoints) {
-      result = tier.level;
-    }
-  }
-  return result;
-}
 
 /**
  * Allows an assigned mentor (or core_admin) to review a submission, mark the
@@ -105,13 +99,13 @@ export async function POST(request: Request) {
       .eq("id", studentTask.id);
 
     // Award +25 consistency points only the first time a task transitions to reviewed.
-    if (studentTask.status !== "reviewed") {
-      const { data: profile } = await admin
-        .from("student_profiles")
-        .select("consistency_score")
-        .eq("id", studentTask.student_id)
-        .single();
+    const { data: profile } = await admin
+      .from("student_profiles")
+      .select("user_id, consistency_score, growth_level")
+      .eq("id", studentTask.student_id)
+      .single();
 
+    if (studentTask.status !== "reviewed") {
       const nextScore = (profile?.consistency_score ?? 0) + 25;
       const nextLevel = computeGrowthLevel(nextScore);
 
@@ -122,7 +116,21 @@ export async function POST(request: Request) {
           growth_level: nextLevel,
         })
         .eq("id", studentTask.student_id);
+
+      if (profile?.user_id) {
+        await createNotification(admin, {
+          userId: profile.user_id,
+          type: "task_reviewed",
+          title: "Task Reviewed (+25 pts)",
+          message:
+            nextLevel !== profile.growth_level
+              ? `You leveled up to ${nextLevel}! Check your mentor feedback.`
+              : "Your mentor left feedback on your submission.",
+        });
+      }
     }
+
+    await awardStudentAchievements(admin, studentTask.student_id);
 
     return NextResponse.json({ reviewed: true });
   } catch (err) {

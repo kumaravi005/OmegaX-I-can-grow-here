@@ -35,6 +35,48 @@ async function requireAdmin() {
   return { user };
 }
 
+const updateSubSchema = z.object({
+  id: z.string().uuid("Valid subscription id is required"),
+  status: z.enum(["trial", "active", "expired", "cancelled"]),
+  endDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+});
+
+export async function PATCH(request: Request) {
+  try {
+    const auth = await requireAdmin();
+    if ("error" in auth) return auth.error;
+
+    const body = await request.json();
+    const parsed = updateSubSchema.safeParse(body);
+    if (!parsed.success) {
+      return NextResponse.json(
+        { error: parsed.error.issues[0]?.message ?? "Invalid input" },
+        { status: 400 }
+      );
+    }
+
+    const updates: Record<string, string> = { status: parsed.data.status };
+    if (parsed.data.endDate) updates.end_date = parsed.data.endDate;
+
+    const admin = createAdminClient();
+    const { data, error } = await admin
+      .from("subscriptions")
+      .update(updates)
+      .eq("id", parsed.data.id)
+      .select("id, status, end_date")
+      .single();
+
+    if (error) {
+      return NextResponse.json({ error: error.message }, { status: 500 });
+    }
+
+    return NextResponse.json({ subscription: data });
+  } catch (err) {
+    const message = err instanceof Error ? err.message : "Server error";
+    return NextResponse.json({ error: message }, { status: 500 });
+  }
+}
+
 export async function POST(request: Request) {
   try {
     const auth = await requireAdmin();

@@ -20,3 +20,7 @@ export function getMinutesUntil(isoDate: string): number {
 export function getHoursUntil(isoDate: string): number {
   return Math.max(0, Math.round((new Date(isoDate).getTime() - Date.now()) / (1000 * 60 * 60)));
 }
+
+export function getDaysUntil(dateStr: string): number {
+  return Math.ceil((new Date(dateStr).getTime() - Date.now()) / (1000 * 60 * 60 * 24));
+}
