@@ -356,7 +356,7 @@ create policy "tasks_select" on public.tasks
     or task_type = 'template'
     or exists (
       select 1 from public.student_tasks st
-      where st.task_id = id and st.student_id = public.current_student_id()
+      where st.task_id = tasks.id and st.student_id = public.current_student_id()
     )
   );
 create policy "tasks_mentor_insert" on public.tasks
@@ -399,6 +399,11 @@ create policy "submissions_select" on public.submissions
 create policy "submissions_student_insert" on public.submissions
   for insert with check (
     student_id = public.current_student_id()
+    and exists (
+      select 1 from public.student_tasks st
+      where st.id = submissions.student_task_id
+        and st.student_id = public.current_student_id()
+    )
   );
 create policy "submissions_mentor_review_update" on public.submissions
   for update using (
@@ -413,7 +418,7 @@ create policy "sessions_select" on public.sessions
     or session_type = 'global'
     or exists (
       select 1 from public.session_attendees sa
-      where sa.session_id = id and sa.student_id = public.current_student_id()
+      where sa.session_id = sessions.id and sa.student_id = public.current_student_id()
     )
   );
 create policy "sessions_mentor_all" on public.sessions
@@ -430,7 +435,7 @@ create policy "session_attendees_select" on public.session_attendees
     or public.is_admin()
     or exists (
       select 1 from public.sessions s
-      where s.id = session_id and s.mentor_id = public.current_mentor_id()
+      where s.id = session_attendees.session_id and s.mentor_id = public.current_mentor_id()
     )
   );
 create policy "session_attendees_mentor_write" on public.session_attendees
@@ -438,13 +443,13 @@ create policy "session_attendees_mentor_write" on public.session_attendees
     public.is_admin()
     or exists (
       select 1 from public.sessions s
-      where s.id = session_id and s.mentor_id = public.current_mentor_id()
+      where s.id = session_attendees.session_id and s.mentor_id = public.current_mentor_id()
     )
   ) with check (
     public.is_admin()
     or exists (
       select 1 from public.sessions s
-      where s.id = session_id and s.mentor_id = public.current_mentor_id()
+      where s.id = session_attendees.session_id and s.mentor_id = public.current_mentor_id()
     )
   );
 

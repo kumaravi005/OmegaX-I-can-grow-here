@@ -5,10 +5,20 @@
 2. In **Authentication → Providers → Email**, make sure **Enable Email provider** is ON and **Confirm email** is OFF (or ignored since Core Admin creates accounts with `email_confirm: true`).
 3. In **Authentication → Sign In / Up**, turn **OFF** "Allow new users to sign up" so **only Core Admin** can create accounts.
 
-## 2. Run the Database Migration
+## 2. Run the Database Migrations
 1. Open **SQL Editor** in Supabase.
 2. Paste and run `supabase/migrations/0001_init_schema.sql`.
    - Creates all 5 enums, 13 tables, helper functions, `on_auth_user_created` trigger, strict RLS policies, and the `avatars` + `submissions` storage buckets.
+3. Then paste and run `supabase/migrations/0002_leads_and_subscriptions.sql`.
+   - Extends `student_profiles` with `board`, `father_name`, and `address`.
+   - Creates `clarity_requests` (lead capture from the Discovery Week form) and `subscriptions` (manual UPI plan tracking for ₹599 / ₹1499 / ₹2499).
+
+## 2b. Optional Free Keep-Alive (Prevents 7-Day Auto-Pause)
+After deploying to Vercel, add a GitHub Actions secret:
+- **Repo Settings → Secrets and variables → Actions → New repository secret**
+- Name: `APP_HEALTH_URL`
+- Value: `https://your-domain.vercel.app/api/health`
+The workflow in `.github/workflows/keep-alive.yml` pings it every 3 days for ₹0.
 
 ## 3. Add Environment Variables
 Copy `.env.example` to `.env.local` and fill in your project keys from **Project Settings → API**:
