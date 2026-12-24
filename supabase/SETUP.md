@@ -12,8 +12,11 @@
 3. Then paste and run `supabase/migrations/0002_leads_and_subscriptions.sql`.
    - Extends `student_profiles` with `board`, `father_name`, and `address`.
    - Creates `clarity_requests` (lead capture from the Discovery Week form) and `subscriptions` (manual UPI plan tracking for ₹599 / ₹1499 / ₹2499).
-4. Finally paste and run `supabase/migrations/0003_mentorship_hub.sql`.
+4. Paste and run `supabase/migrations/0003_mentorship_hub.sql`.
    - Creates `mentor_notes` (private mentor/admin notes), `weekly_checkins` (student mood & study-hour logs), and `resources` (curated mentor library).
+5. Paste and run `supabase/migrations/0004_live_polish.sql`.
+   - Adds `users.is_active`, student `streak_days` / `last_active_at`, task extension request columns, and enables Supabase Realtime publication on `messages` & `notifications`.
+6. Optionally run `supabase/seed.sql` to populate the 6 starter achievement badges and 3 starter task templates (safe & idempotent).
 
 ## 2b. Optional Free Keep-Alive (Prevents 7-Day Auto-Pause)
 After deploying to Vercel, add a GitHub Actions secret:
