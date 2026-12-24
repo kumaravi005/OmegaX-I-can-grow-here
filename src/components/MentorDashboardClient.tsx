@@ -1,0 +1,674 @@
+"use client";
+
+import { useEffect, useState, type FormEvent } from "react";
+import {
+  AlertTriangle,
+  Calendar,
+  CheckCircle2,
+  ClipboardCheck,
+  Home,
+  MessageSquare,
+  Plus,
+  Send,
+  Users,
+  X,
+} from "lucide-react";
+import { DashboardShell, type NavItem } from "@/components/DashboardShell";
+import { Toast } from "@/components/Toast";
+import {
+  MOCK_MENTORS,
+  MOCK_MESSAGES,
+  MOCK_SESSIONS,
+  MOCK_STUDENTS,
+  MOCK_TASKS,
+  TASK_TEMPLATES,
+  type ChatMessage,
+  type SessionItem,
+  type StudentSummary,
+  type TaskItem,
+} from "@/lib/mock-data";
+
+interface MentorDashboardClientProps {
+  mentorName?: string;
+  assignedCount?: number;
+  previewMode?: boolean;
+}
+
+export function MentorDashboardClient({
+  mentorName,
+  previewMode = false,
+}: MentorDashboardClientProps) {
+  const displayName = mentorName || MOCK_MENTORS[0].fullName;
+  const students = MOCK_STUDENTS.filter((s) => s.assignedMentorId === "m-1");
+
+  const [activeTab, setActiveTab] = useState("queue");
+  const [tasks, setTasks] = useState<TaskItem[]>(MOCK_TASKS);
+  const [sessions, setSessions] = useState<SessionItem[]>(MOCK_SESSIONS);
+
+  // Review modal state
+  const [reviewTask, setReviewTask] = useState<TaskItem | null>(null);
+  const [feedback, setFeedback] = useState("");
+
+  // Assign task modal state
+  const [assignStudent, setAssignStudent] = useState<StudentSummary | null>(null);
+  const [taskTitle, setTaskTitle] = useState("");
+  const [taskDesc, setTaskDesc] = useState("");
+  const [taskCategory, setTaskCategory] = useState("Communication");
+  const [deadlineDays, setDeadlineDays] = useState("3");
+
+  // Session form state
+  const [sessionTitle, setSessionTitle] = useState("");
+  const [sessionType, setSessionType] = useState<"1on1" | "group">("1on1");
+  const [sessionLink, setSessionLink] = useState("");
+  const [sessionWhen, setSessionWhen] = useState("");
+
+  // Chat state
+  const [selectedStudentId, setSelectedStudentId] = useState(students[0]?.id ?? "s-1");
+  const [messages, setMessages] = useState<ChatMessage[]>(MOCK_MESSAGES);
+  const [draft, setDraft] = useState("");
+  const [toast, setToast] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!toast) return;
+    const t = setTimeout(() => setToast(null), 3200);
+    return () => clearTimeout(t);
+  }, [toast]);
+
+  useEffect(() => {
+    if (!reviewTask && !assignStudent) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setReviewTask(null);
+        setAssignStudent(null);
+      }
+    };
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    window.addEventListener("keydown", onKey);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [reviewTask, assignStudent]);
+
+  const pendingReviews = tasks.filter((t) => t.status === "submitted");
+
+  const navItems: NavItem[] = [
+    { id: "queue", label: "Queue", icon: Home, badge: pendingReviews.length },
+    { id: "students", label: "Students", icon: Users },
+    { id: "sessions", label: "Sessions", icon: Calendar },
+    { id: "chat", label: "Chat", icon: MessageSquare },
+  ];
+
+  function handleReviewSubmit(e: FormEvent) {
+    e.preventDefault();
+    if (!reviewTask || !feedback.trim()) return;
+
+    setTasks((prev) =>
+      prev.map((t) =>
+        t.id === reviewTask.id
+          ? {
+              ...t,
+              status: "reviewed",
+              mentorFeedback: feedback.trim(),
+              reviewedAt: "Just now",
+              dueLabel: "Reviewed just now",
+            }
+          : t
+      )
+    );
+    setReviewTask(null);
+    setFeedback("");
+    setToast("Submission marked as reviewed.");
+  }
+
+  function handleAssignSubmit(e: FormEvent) {
+    e.preventDefault();
+    if (!assignStudent || !taskTitle.trim()) return;
+
+    const newTask: TaskItem = {
+      id: `t-${Date.now()}`,
+      title: taskTitle.trim(),
+      description: taskDesc.trim() || "Complete the assigned task and submit a short reflection.",
+      category: taskCategory,
+      taskType: "custom",
+      status: "assigned",
+      dueLabel: `Due in ${deadlineDays} days`,
+      deadlineIso: new Date(
+        Date.now() + Number(deadlineDays) * 24 * 60 * 60 * 1000
+      ).toISOString(),
+      studentId: assignStudent.id,
+      studentName: assignStudent.fullName,
+    };
+
+    setTasks((prev) => [newTask, ...prev]);
+    setAssignStudent(null);
+    setTaskTitle("");
+    setTaskDesc("");
+    setToast(`Task assigned to ${assignStudent.fullName}.`);
+  }
+
+  function handleCreateSession(e: FormEvent) {
+    e.preventDefault();
+    if (!sessionTitle.trim() || !sessionLink.trim()) return;
+
+    setSessions((prev) => [
+      {
+        id: `ses-${Date.now()}`,
+        title: sessionTitle.trim(),
+        description: "Scheduled mentorship session.",
+        sessionType,
+        mentorName: displayName,
+        scheduledLabel: sessionWhen.trim() || "Upcoming",
+        startsInMinutes: 1440,
+        meetingLink: sessionLink.trim(),
+      },
+      ...prev,
+    ]);
+    setSessionTitle("");
+    setSessionLink("");
+    setSessionWhen("");
+    setToast("Session scheduled successfully.");
+  }
+
+  function handleSendChat(e: FormEvent) {
+    e.preventDefault();
+    if (!draft.trim()) return;
+    const target = students.find((s) => s.id === selectedStudentId);
+    if (!target) return;
+
+    setMessages((prev) => [
+      ...prev,
+      {
+        id: `msg-${Date.now()}`,
+        senderRole: "mentor",
+        senderName: displayName,
+        partnerId: target.id,
+        partnerName: target.fullName,
+        content: draft.trim(),
+        timeLabel: "Just now",
+      },
+    ]);
+    setDraft("");
+  }
+
+  const activeThread = messages.filter((m) => m.partnerId === selectedStudentId);
+
+  return (
+    <DashboardShell
+      roleLabel="Mentor Portal"
+      roleAccent="#F45B26"
+      title={`Welcome, ${displayName.split(" ")[0]}`}
+      subtitle="Review student submissions within the 8-hour SLA and guide your cohort."
+      navItems={navItems}
+      activeTab={activeTab}
+      onTabChange={setActiveTab}
+      previewMode={previewMode}
+    >
+      {activeTab === "queue" && (
+        <div className="space-y-6">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div className="glass-panel rounded-2xl p-5">
+              <p className="text-xs font-semibold uppercase tracking-wider text-zinc-500">
+                Total Students
+              </p>
+              <p className="text-3xl font-black text-white mt-2">{students.length}</p>
+            </div>
+            <div className="glass-panel rounded-2xl p-5">
+              <p className="text-xs font-semibold uppercase tracking-wider text-zinc-500">
+                Pending Reviews
+              </p>
+              <p className="text-3xl font-black text-[#F8DE22] mt-2">
+                {pendingReviews.length}
+              </p>
+            </div>
+            <div className="glass-panel rounded-2xl p-5">
+              <p className="text-xs font-semibold uppercase tracking-wider text-zinc-500">
+                Upcoming Sessions
+              </p>
+              <p className="text-3xl font-black text-[#03AED2] mt-2">
+                {sessions.length}
+              </p>
+            </div>
+          </div>
+
+          <section className="space-y-4">
+            <h2 className="text-lg font-extrabold text-white flex items-center gap-2">
+              <ClipboardCheck className="h-5 w-5 text-[#F45B26]" />
+              Action Queue (8-Hour Review SLA)
+            </h2>
+
+            {pendingReviews.length === 0 ? (
+              <div className="glass-panel rounded-2xl p-8 text-center text-sm text-zinc-400">
+                <CheckCircle2 className="h-6 w-6 text-emerald-400 mx-auto mb-2" />
+                All submissions reviewed! Great work staying within SLA.
+              </div>
+            ) : (
+              <div className="space-y-4">
+                {pendingReviews.map((task) => {
+                  const urgent = (task.slaHoursRemaining ?? 8) <= 2.5;
+                  return (
+                    <div
+                      key={task.id}
+                      className={`rounded-2xl border p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 ${
+                        urgent
+                          ? "border-[#D12052]/50 bg-[#D12052]/10"
+                          : "glass-panel border-white/10"
+                      }`}
+                    >
+                      <div className="space-y-1.5">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="font-bold text-white">{task.studentName}</span>
+                          <span className="text-xs text-zinc-500">• {task.title}</span>
+                          {urgent && (
+                            <span className="inline-flex items-center gap-1 rounded-full bg-[#D12052] px-2.5 py-0.5 text-[10px] font-black text-white">
+                              <AlertTriangle className="h-3 w-3" />
+                              SLA: {task.slaHoursRemaining?.toFixed(1)}h left
+                            </span>
+                          )}
+                        </div>
+                        <p className="text-sm text-zinc-300 line-clamp-2">
+                          {task.submissionText}
+                        </p>
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setReviewTask(task);
+                          setFeedback("");
+                        }}
+                        className="shrink-0 rounded-xl bg-[linear-gradient(135deg,#F45B26_0%,#D12052_100%)] px-5 py-2.5 text-sm font-bold text-white cursor-pointer"
+                      >
+                        Review Now
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </section>
+        </div>
+      )}
+
+      {activeTab === "students" && (
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+          {students.map((student) => (
+            <div
+              key={student.id}
+              className="glass-panel rounded-2xl p-6 border border-white/10 flex flex-col justify-between"
+            >
+              <div>
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <h3 className="text-lg font-extrabold text-white">
+                      {student.fullName}
+                    </h3>
+                    <p className="text-xs text-zinc-400">
+                      Class {student.classLevel} • {student.city}
+                    </p>
+                  </div>
+                  <span className="rounded-full bg-[#F8DE22]/15 border border-[#F8DE22]/30 px-2.5 py-0.5 text-[11px] font-bold text-[#F8DE22]">
+                    {student.growthLevel}
+                  </span>
+                </div>
+
+                <div className="mt-4 grid grid-cols-2 gap-3 text-xs">
+                  <div className="rounded-xl bg-white/[0.03] border border-white/5 p-3">
+                    <p className="text-zinc-500">Consistency</p>
+                    <p className="font-black text-[#03AED2] text-base mt-0.5">
+                      {student.consistencyScore}
+                    </p>
+                  </div>
+                  <div className="rounded-xl bg-white/[0.03] border border-white/5 p-3">
+                    <p className="text-zinc-500">Last Active</p>
+                    <p className="font-bold text-zinc-200 mt-1">
+                      {student.lastActive}
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setAssignStudent(student);
+                  setTaskTitle("");
+                  setTaskDesc("");
+                }}
+                className="mt-5 w-full inline-flex items-center justify-center gap-2 rounded-xl bg-white/10 hover:bg-white/15 border border-white/10 py-2.5 text-sm font-bold text-white transition cursor-pointer"
+              >
+                <Plus className="h-4 w-4 text-[#F45B26]" />
+                Assign Task
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {activeTab === "sessions" && (
+        <div className="space-y-6">
+          <form
+            onSubmit={handleCreateSession}
+            className="glass-panel rounded-3xl p-6 border border-white/10 space-y-4"
+          >
+            <h2 className="text-lg font-extrabold text-white">
+              Schedule New Session
+            </h2>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <input
+                type="text"
+                required
+                placeholder="Session title"
+                value={sessionTitle}
+                onChange={(e) => setSessionTitle(e.target.value)}
+                className="rounded-xl bg-zinc-950/90 border border-white/10 px-4 py-2.5 text-sm text-white placeholder:text-zinc-600 focus:outline-none focus:border-[#F45B26]"
+              />
+              <select
+                value={sessionType}
+                onChange={(e) => setSessionType(e.target.value as "1on1" | "group")}
+                className="rounded-xl bg-zinc-950/90 border border-white/10 px-4 py-2.5 text-sm text-white focus:outline-none focus:border-[#F45B26]"
+              >
+                <option value="1on1">1-on-1 Session</option>
+                <option value="group">Group Workshop</option>
+              </select>
+              <input
+                type="url"
+                required
+                placeholder="Meeting link (Google Meet / Zoom)"
+                value={sessionLink}
+                onChange={(e) => setSessionLink(e.target.value)}
+                className="rounded-xl bg-zinc-950/90 border border-white/10 px-4 py-2.5 text-sm text-white placeholder:text-zinc-600 focus:outline-none focus:border-[#F45B26]"
+              />
+              <input
+                type="text"
+                placeholder="When (e.g. Friday • 6:00 PM)"
+                value={sessionWhen}
+                onChange={(e) => setSessionWhen(e.target.value)}
+                className="rounded-xl bg-zinc-950/90 border border-white/10 px-4 py-2.5 text-sm text-white placeholder:text-zinc-600 focus:outline-none focus:border-[#F45B26]"
+              />
+            </div>
+            <button
+              type="submit"
+              className="rounded-xl bg-[linear-gradient(135deg,#F45B26_0%,#D12052_100%)] px-6 py-2.5 text-sm font-bold text-white cursor-pointer"
+            >
+              Create Session
+            </button>
+          </form>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {sessions.map((session) => (
+              <div key={session.id} className="glass-panel rounded-2xl p-5 border border-white/10">
+                <div className="flex items-center justify-between gap-2 mb-2">
+                  <span className="text-[11px] font-bold uppercase text-[#F8DE22]">
+                    {session.sessionType}
+                  </span>
+                  <span className="text-xs text-zinc-400">{session.scheduledLabel}</span>
+                </div>
+                <h3 className="font-extrabold text-white">{session.title}</h3>
+                <a
+                  href={session.meetingLink}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-xs text-[#03AED2] underline mt-2 inline-block break-all"
+                >
+                  {session.meetingLink}
+                </a>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {activeTab === "chat" && (
+        <div className="flex flex-col md:grid md:grid-cols-12 gap-3 md:gap-4 h-[calc(100dvh-13.5rem)] min-h-[420px] max-h-[640px] md:h-[560px]">
+          {/* Mobile horizontal student selector */}
+          <div className="flex md:hidden gap-2 overflow-x-auto pb-1 shrink-0">
+            {students.map((student) => (
+              <button
+                key={student.id}
+                type="button"
+                onClick={() => setSelectedStudentId(student.id)}
+                className={`shrink-0 rounded-full px-4 py-2 text-xs font-bold border transition cursor-pointer ${
+                  selectedStudentId === student.id
+                    ? "bg-[#F45B26] text-white border-[#F45B26]"
+                    : "bg-white/5 text-zinc-300 border-white/10"
+                }`}
+              >
+                {student.fullName}
+              </button>
+            ))}
+          </div>
+
+          {/* Desktop vertical student list */}
+          <div className="hidden md:block md:col-span-4 glass-panel rounded-2xl p-3 space-y-1.5 overflow-y-auto border border-white/10">
+            {students.map((student) => (
+              <button
+                key={student.id}
+                type="button"
+                onClick={() => setSelectedStudentId(student.id)}
+                className={`w-full text-left rounded-xl px-4 py-3 transition cursor-pointer ${
+                  selectedStudentId === student.id
+                    ? "bg-white/10 border border-white/15"
+                    : "hover:bg-white/5 border border-transparent"
+                }`}
+              >
+                <p className="font-bold text-sm text-white">{student.fullName}</p>
+                <p className="text-xs text-zinc-500">
+                  Class {student.classLevel} • {student.lastActive}
+                </p>
+              </button>
+            ))}
+          </div>
+
+          <div className="flex-1 min-h-0 md:col-span-8 glass-panel rounded-2xl border border-white/10 flex flex-col overflow-hidden">
+            <div className="flex-1 overflow-y-auto p-5 space-y-3">
+              {activeThread.length === 0 ? (
+                <p className="text-sm text-zinc-500 text-center py-10">
+                  No messages yet. Say hello to start the conversation!
+                </p>
+              ) : (
+                activeThread.map((msg) => {
+                  const isMine = msg.senderRole === "mentor";
+                  return (
+                    <div
+                      key={msg.id}
+                      className={`flex flex-col ${isMine ? "items-end" : "items-start"}`}
+                    >
+                      <div
+                        className={`max-w-[80%] rounded-2xl px-4 py-2.5 text-sm ${
+                          isMine
+                            ? "bg-[linear-gradient(135deg,#F45B26_0%,#D12052_100%)] text-white"
+                            : "bg-white/10 text-zinc-100"
+                        }`}
+                      >
+                        {msg.content}
+                      </div>
+                      <span className="text-[10px] text-zinc-500 mt-1">
+                        {msg.timeLabel}
+                      </span>
+                    </div>
+                  );
+                })
+              )}
+            </div>
+
+            <form
+              onSubmit={handleSendChat}
+              className="p-4 border-t border-white/10 flex items-center gap-3"
+            >
+              <input
+                type="text"
+                value={draft}
+                onChange={(e) => setDraft(e.target.value)}
+                placeholder="Write a message..."
+                className="flex-1 rounded-xl bg-zinc-950/90 border border-white/10 px-4 py-3 sm:py-2.5 text-base sm:text-sm text-white placeholder:text-zinc-600 focus:outline-none focus:border-[#F45B26]"
+              />
+              <button
+                type="submit"
+                disabled={!draft.trim()}
+                className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-[#F45B26] text-white disabled:opacity-40 cursor-pointer"
+                aria-label="Send message"
+              >
+                <Send className="h-4 w-4" />
+              </button>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Review Submission Modal (bottom-sheet on mobile) */}
+      {reviewTask && (
+        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/75 backdrop-blur-sm p-0 sm:p-4">
+          <div className="glass-panel bg-[#0d0d14] rounded-t-3xl sm:rounded-3xl border border-white/15 max-w-lg w-full max-h-[90dvh] overflow-y-auto p-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] space-y-4">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <p className="text-xs font-bold uppercase text-[#F8DE22]">
+                  Review Submission
+                </p>
+                <h3 className="text-lg font-extrabold text-white mt-0.5">
+                  {reviewTask.studentName} — {reviewTask.title}
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setReviewTask(null)}
+                className="text-zinc-400 hover:text-white cursor-pointer"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+            <div className="rounded-xl bg-white/5 border border-white/10 p-4 text-sm text-zinc-200">
+              {reviewTask.submissionText}
+            </div>
+            <form onSubmit={handleReviewSubmit} className="space-y-4">
+              <textarea
+                rows={4}
+                required
+                value={feedback}
+                onChange={(e) => setFeedback(e.target.value)}
+                placeholder="Write constructive feedback and next step..."
+                className="w-full rounded-xl bg-zinc-950 border border-white/10 px-4 py-3 text-base sm:text-sm text-white placeholder:text-zinc-600 focus:outline-none focus:border-[#F45B26]"
+              />
+              <div className="flex justify-end gap-3">
+                <button
+                  type="button"
+                  onClick={() => setReviewTask(null)}
+                  className="px-4 py-2 text-sm text-zinc-400 hover:text-white cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={!feedback.trim()}
+                  className="rounded-xl bg-[linear-gradient(135deg,#F45B26_0%,#D12052_100%)] px-5 py-2.5 text-sm font-bold text-white disabled:opacity-40 cursor-pointer"
+                >
+                  Mark Reviewed
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Assign Task Modal (bottom-sheet on mobile) */}
+      {assignStudent && (
+        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/75 backdrop-blur-sm p-0 sm:p-4">
+          <div className="glass-panel bg-[#0d0d14] rounded-t-3xl sm:rounded-3xl border border-white/15 max-w-lg w-full max-h-[90dvh] overflow-y-auto p-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] space-y-4">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <p className="text-xs font-bold uppercase text-[#03AED2]">
+                  Assign Task
+                </p>
+                <h3 className="text-lg font-extrabold text-white mt-0.5">
+                  {assignStudent.fullName}
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setAssignStudent(null)}
+                className="text-zinc-400 hover:text-white cursor-pointer"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <div className="space-y-2">
+              <p className="text-[11px] font-bold uppercase text-zinc-500">
+                Quick Templates
+              </p>
+              <div className="flex flex-wrap gap-2">
+                {TASK_TEMPLATES.map((tpl) => (
+                  <button
+                    key={tpl.title}
+                    type="button"
+                    onClick={() => {
+                      setTaskTitle(tpl.title);
+                      setTaskCategory(tpl.category);
+                      setTaskDesc(tpl.description);
+                    }}
+                    className="rounded-full border border-white/10 bg-white/5 px-3 py-1 text-xs text-zinc-300 hover:border-[#03AED2] cursor-pointer"
+                  >
+                    {tpl.title}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <form onSubmit={handleAssignSubmit} className="space-y-3">
+              <input
+                type="text"
+                required
+                placeholder="Task title"
+                value={taskTitle}
+                onChange={(e) => setTaskTitle(e.target.value)}
+                className="w-full rounded-xl bg-zinc-950 border border-white/10 px-4 py-2.5 text-sm text-white placeholder:text-zinc-600 focus:outline-none focus:border-[#03AED2]"
+              />
+              <textarea
+                rows={3}
+                placeholder="Instructions for student..."
+                value={taskDesc}
+                onChange={(e) => setTaskDesc(e.target.value)}
+                className="w-full rounded-xl bg-zinc-950 border border-white/10 px-4 py-2.5 text-sm text-white placeholder:text-zinc-600 focus:outline-none focus:border-[#03AED2]"
+              />
+              <div className="grid grid-cols-2 gap-3">
+                <input
+                  type="text"
+                  value={taskCategory}
+                  onChange={(e) => setTaskCategory(e.target.value)}
+                  className="rounded-xl bg-zinc-950 border border-white/10 px-4 py-2.5 text-sm text-white focus:outline-none focus:border-[#03AED2]"
+                />
+                <select
+                  value={deadlineDays}
+                  onChange={(e) => setDeadlineDays(e.target.value)}
+                  className="rounded-xl bg-zinc-950 border border-white/10 px-4 py-2.5 text-sm text-white focus:outline-none focus:border-[#03AED2]"
+                >
+                  <option value="2">Due in 2 days</option>
+                  <option value="3">Due in 3 days</option>
+                  <option value="5">Due in 5 days</option>
+                  <option value="7">Due in 7 days</option>
+                </select>
+              </div>
+              <div className="flex justify-end gap-3 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setAssignStudent(null)}
+                  className="px-4 py-2 text-sm text-zinc-400 hover:text-white cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="rounded-xl bg-[linear-gradient(135deg,#F45B26_0%,#D12052_100%)] px-5 py-2.5 text-sm font-bold text-white cursor-pointer"
+                >
+                  Assign Task
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+      <Toast message={toast} onDismiss={() => setToast(null)} />
+    </DashboardShell>
+  );
+}
