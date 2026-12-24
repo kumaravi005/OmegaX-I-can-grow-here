@@ -1,0 +1,38 @@
+# Supabase Free Setup Guide (OmegaX — ₹0/month)
+
+## 1. Create a Free Supabase Project
+1. Sign up at [supabase.com](https://supabase.com) and create a new project (Free plan).
+2. In **Authentication → Providers → Email**, make sure **Enable Email provider** is ON and **Confirm email** is OFF (or ignored since Core Admin creates accounts with `email_confirm: true`).
+3. In **Authentication → Sign In / Up**, turn **OFF** "Allow new users to sign up" so **only Core Admin** can create accounts.
+
+## 2. Run the Database Migration
+1. Open **SQL Editor** in Supabase.
+2. Paste and run `supabase/migrations/0001_init_schema.sql`.
+   - Creates all 5 enums, 13 tables, helper functions, `on_auth_user_created` trigger, strict RLS policies, and the `avatars` + `submissions` storage buckets.
+
+## 3. Add Environment Variables
+Copy `.env.example` to `.env.local` and fill in your project keys from **Project Settings → API**:
+```env
+NEXT_PUBLIC_SUPABASE_URL=...
+NEXT_PUBLIC_SUPABASE_ANON_KEY=...
+SUPABASE_SERVICE_ROLE_KEY=...
+```
+
+## 4. Create the First Core Admin Account
+1. In **Authentication → Users → Add user → Create new user**:
+   - **Email**: `<10-digit-mobile>@phone.omegax.local` (for example: `9876543210@phone.omegax.local`)
+   - **Password**: your strong admin password
+   - Check **Auto Confirm User**
+2. In **SQL Editor**, promote that user to `core_admin`:
+```sql
+update auth.users
+set raw_app_meta_data = coalesce(raw_app_meta_data, '{}'::jsonb) || '{"role":"core_admin"}'::jsonb,
+    raw_user_meta_data = coalesce(raw_user_meta_data, '{}'::jsonb) || '{"phone":"9876543210","full_name":"Core Admin"}'::jsonb
+where email = '9876543210@phone.omegax.local';
+
+update public.users
+set role = 'core_admin', phone = '9876543210'
+where email = '9876543210@phone.omegax.local';
+```
+3. Now log in at `/login` with mobile number `9876543210` and your password!
+4. From `/admin`, Core Admin can create Student and Mentor accounts (mobile number + password) directly via `POST /api/admin/users` with zero SMS/OTP cost.
