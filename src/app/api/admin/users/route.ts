@@ -4,9 +4,9 @@ import {
   isValidIndianMobile,
   mobileToAuthEmail,
   normalizeMobile,
-} from "@/lib/auth";
-import { createClient } from "@/lib/supabase/server";
-import { createAdminClient } from "@/lib/supabase/admin";
+} from "@/backend/lib/auth";
+import { createClient } from "@/backend/supabase/server";
+import { createAdminClient } from "@/backend/supabase/admin";
 
 const createUserSchema = z.object({
   mobile: z
@@ -123,7 +123,7 @@ export async function POST(request: Request) {
     const userId = created.user.id;
 
     // Ensure public.users has the exact normalized phone and role.
-    await admin.from("users").upsert(
+    const { error: userRowError } = await admin.from("users").upsert(
       {
         id: userId,
         email,
@@ -132,6 +132,14 @@ export async function POST(request: Request) {
       },
       { onConflict: "id" }
     );
+
+    if (userRowError) {
+      await admin.auth.admin.deleteUser(userId);
+      return NextResponse.json(
+        { error: `Account creation rolled back: ${userRowError.message}` },
+        { status: 500 }
+      );
+    }
 
     if (role === "student") {
       const { error: profileError } = await admin
@@ -145,8 +153,9 @@ export async function POST(request: Request) {
         });
 
       if (profileError) {
+        await admin.auth.admin.deleteUser(userId);
         return NextResponse.json(
-          { error: `User created, but profile failed: ${profileError.message}` },
+          { error: `Account creation rolled back: ${profileError.message}` },
           { status: 500 }
         );
       }
@@ -164,8 +173,9 @@ export async function POST(request: Request) {
       });
 
       if (mentorError) {
+        await admin.auth.admin.deleteUser(userId);
         return NextResponse.json(
-          { error: `User created, but mentor profile failed: ${mentorError.message}` },
+          { error: `Account creation rolled back: ${mentorError.message}` },
           { status: 500 }
         );
       }
