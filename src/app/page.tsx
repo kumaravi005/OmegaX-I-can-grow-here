@@ -9,6 +9,7 @@ import { ClaritySessionModal } from "@/frontend/components/ClaritySessionModal";
 export default function Home() {
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [activeWeek, setActiveWeek] = useState(0);
+  const [mobileInlineWeek, setMobileInlineWeek] = useState<number | null>(null);
   const [isClarityModalOpen, setIsClarityModalOpen] = useState(false);
   const [selectedPlan, setSelectedPlan] = useState<string | null>(null);
   const [activeSection, setActiveSection] = useState<string>("");
@@ -129,6 +130,152 @@ export default function Home() {
       ]
     }
   ];
+
+  const visualizerCard = (
+    <div
+      className="glass-panel p-3.5 sm:p-5 rounded-2xl min-h-[290px] sm:min-h-[340px] flex flex-col justify-between relative overflow-hidden transition-all duration-500"
+      style={{
+        borderColor: `${timelineWeeks[activeWeek].color}40`,
+        boxShadow: `0 0 40px -15px ${timelineWeeks[activeWeek].color}30`
+      }}
+    >
+      {/* Decorative background grid */}
+      <div className="absolute inset-0 bg-[radial-gradient(rgba(255,255,255,0.02)_1px,transparent_1px)] [background-size:16px_16px] pointer-events-none"></div>
+
+      {/* Dynamic Graphic Top Header */}
+      <div className="relative z-10 flex items-center justify-between border-b border-white/5 pb-2.5">
+        <span className="text-[11px] font-semibold uppercase tracking-widest text-zinc-500">Timeline Visualizer</span>
+        <span
+          className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold"
+          style={{
+            backgroundColor: `${timelineWeeks[activeWeek].color}1a`,
+            color: timelineWeeks[activeWeek].color
+          }}
+        >
+          <span
+            className="w-1.5 h-1.5 rounded-full animate-ping"
+            style={{ backgroundColor: timelineWeeks[activeWeek].color }}
+          ></span>
+          Interactive Demo
+        </span>
+      </div>
+
+      {/* Graphic Visual Representation Box */}
+      <div className="relative z-10 my-3 flex-1 min-h-[160px] sm:min-h-[185px] rounded-xl bg-zinc-950/60 border border-white/5 flex items-center justify-center p-2">
+
+        {/* SVG Interactive Node Visualizer */}
+        <svg className="w-full h-full max-h-[170px] sm:max-h-[195px] select-none" viewBox="0 0 100 100">
+          {/* Connection lines */}
+          {timelineWeeks[activeWeek].connections.map((conn, idx) => {
+            const fromNode = timelineWeeks[activeWeek].nodes[conn.from];
+            const toNode = timelineWeeks[activeWeek].nodes[conn.to];
+            if (!fromNode || !toNode) return null;
+            return (
+              <line
+                key={idx}
+                x1={fromNode.x}
+                y1={fromNode.y}
+                x2={toNode.x}
+                y2={toNode.y}
+                stroke={timelineWeeks[activeWeek].color}
+                strokeOpacity="0.4"
+                strokeWidth="1.2"
+                strokeDasharray={idx % 2 === 0 ? "3,3" : "none"}
+                className="animate-[dash_10s_linear_infinite]"
+              />
+            );
+          })}
+
+          {/* Display Nodes */}
+          {timelineWeeks[activeWeek].nodes.map((node, idx) => {
+            const isStudentActive = node.role === "student-active";
+            const isExpert = node.role === "expert";
+            const isTarget = node.role === "target";
+
+            let fillColor = "rgb(39, 39, 42)"; // zinc-800
+            let strokeColor = "rgb(113, 113, 122)"; // zinc-500
+            let radius = 4;
+            const textOffset = 6;
+
+            if (isStudentActive) {
+              fillColor = timelineWeeks[activeWeek].color;
+              strokeColor = "#ffffff";
+              radius = 5.5;
+            } else if (isExpert) {
+              fillColor = "#ffffff";
+              strokeColor = timelineWeeks[activeWeek].color;
+              radius = 6.5;
+            } else if (isTarget) {
+              fillColor = timelineWeeks[activeWeek].color;
+              strokeColor = timelineWeeks[activeWeek].color;
+              radius = 5.5;
+            }
+
+            return (
+              <g key={idx} className="cursor-help">
+                {/* Outer glow ring for active node */}
+                {(isStudentActive || isExpert) && (
+                  <circle
+                    cx={node.x}
+                    cy={node.y}
+                    r={radius + 3.5}
+                    fill={timelineWeeks[activeWeek].color}
+                    fillOpacity="0.15"
+                    className="animate-ping"
+                  />
+                )}
+                <circle
+                  cx={node.x}
+                  cy={node.y}
+                  r={radius}
+                  fill={fillColor}
+                  stroke={strokeColor}
+                  strokeWidth="1.5"
+                  className="transition-all duration-300"
+                />
+                <text
+                  x={node.x}
+                  y={node.y + radius + textOffset}
+                  className="fill-zinc-300 font-bold text-[4px]"
+                  textAnchor="middle"
+                >
+                  {node.label}
+                </text>
+              </g>
+            );
+          })}
+        </svg>
+      </div>
+
+      {/* Dynamic Graphic Details Description */}
+      <div className="relative z-10 border-t border-white/5 pt-2.5">
+        <p
+          className="text-sm font-bold mb-1"
+          style={{ color: timelineWeeks[activeWeek].color }}
+        >
+          {timelineWeeks[activeWeek].title}
+        </p>
+        <p className="text-zinc-400 text-xs sm:text-[13px] leading-relaxed mb-2.5">{timelineWeeks[activeWeek].details}</p>
+
+        {/* Progress Bar / Metric Badge */}
+        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 bg-white/[0.02] border border-white/5 rounded-xl px-3 py-2">
+          <span className="text-xs text-zinc-400 font-semibold">{timelineWeeks[activeWeek].metrics.type}: <strong className="text-zinc-100">{timelineWeeks[activeWeek].metrics.value}</strong></span>
+          <div className="flex items-center gap-2 w-full sm:w-32">
+            <div className="h-1.5 w-full bg-zinc-800 rounded-full overflow-hidden">
+              <div
+                className="h-full rounded-full transition-all duration-1000 ease-out"
+                style={{
+                  width: `${timelineWeeks[activeWeek].metrics.progress}%`,
+                  backgroundColor: timelineWeeks[activeWeek].color
+                }}
+              />
+            </div>
+            <span className="text-[10px] text-zinc-500 font-bold shrink-0">{timelineWeeks[activeWeek].metrics.progress}%</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
 
   return (
     <div className="flex flex-col min-h-screen bg-[#060608] text-zinc-100 selection:bg-[#03AED2]/30 overflow-x-hidden w-full max-w-full relative">
@@ -368,40 +515,25 @@ export default function Home() {
           </div>
         </section>
 
-        {/* Hero Section — Minimal Centered (below Banner) */}
-        <section className="relative overflow-hidden border-b border-white/5 py-8 sm:py-10 lg:py-12">
+        {/* Hero + Problem Combined — Single Clear Statement */}
+        <section id="problem" className="relative overflow-hidden py-10 sm:py-12 lg:py-14">
           <div className="pointer-events-none absolute inset-0 -z-10">
-            <div className="absolute inset-0 bg-[radial-gradient(rgba(255,255,255,0.05)_1px,transparent_1px)] [background-size:28px_28px] [mask-image:radial-gradient(ellipse_55%_60%_at_50%_45%,#000_25%,transparent_100%)]" />
-            <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 h-[300px] w-[520px] rounded-full bg-[#F45B26]/10 blur-[120px]" />
+            <div className="absolute inset-0 bg-[radial-gradient(rgba(255,255,255,0.05)_1px,transparent_1px)] [background-size:28px_28px] [mask-image:radial-gradient(ellipse_55%_60%_at_50%_30%,#000_25%,transparent_100%)]" />
+            <div className="absolute top-12 left-1/2 -translate-x-1/2 h-[280px] w-[520px] rounded-full bg-[#F45B26]/10 blur-[120px]" />
           </div>
 
-          <div className="max-w-3xl lg:max-w-5xl mx-auto px-4 sm:px-6 text-center">
-            <h1 className="text-[2rem] sm:text-5xl lg:text-[3.5rem] font-extrabold tracking-[-0.035em] leading-[1.08] text-white mb-5 lg:whitespace-nowrap">
-              Build a Future{" "}
-              <br className="lg:hidden" />
-              <span className="text-transparent bg-clip-text bg-[linear-gradient(90deg,#F8DE22_0%,#F45B26_50%,#D12052_100%)]">
-                Without Limits
-              </span>
-            </h1>
-
-            <p className="text-sm sm:text-base text-zinc-400 leading-relaxed max-w-xl mx-auto text-balance">
-              1-on-1 mentorship and real accountability for small-town students.
-              <br className="hidden sm:block" />{" "}
-              Stop waiting for opportunities — start building them.
-            </p>
-          </div>
-        </section>
-
-        {/* Problem Section */}
-        <section id="problem" className="py-8 sm:py-10 md:py-12 relative">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 md:px-8">
-            <div className="text-center mb-8 sm:mb-12">
-              <h2 className="text-3xl sm:text-4xl md:text-5xl lg:text-6xl font-extrabold mb-6 tracking-tight">
-                Talent exists everywhere.<br />
-                <span className="text-zinc-500">Guidance doesn&apos;t.</span>
-              </h2>
-              <p className="text-base sm:text-lg md:text-xl text-zinc-400 max-w-3xl mx-auto leading-relaxed">
-                The gap between urban and small-town students isn&apos;t intelligence. It&apos;s exposure, mentorship, and structured guidance.
+            <div className="max-w-3xl lg:max-w-5xl mx-auto text-center mb-8 sm:mb-10">
+              <h1 className="text-[2rem] sm:text-5xl lg:text-[3.5rem] font-extrabold tracking-[-0.035em] leading-[1.08] text-white mb-4 lg:whitespace-nowrap">
+                Build a Future{" "}
+                <br className="lg:hidden" />
+                <span className="text-transparent bg-clip-text bg-[linear-gradient(90deg,#F8DE22_0%,#F45B26_50%,#D12052_100%)]">
+                  Without Limits
+                </span>
+              </h1>
+
+              <p className="text-sm sm:text-base md:text-lg text-zinc-400 leading-relaxed max-w-2xl mx-auto text-balance">
+                Talent exists everywhere — guidance doesn&apos;t. OmegaX closes the gap for small-town students with 1-on-1 mentorship and real accountability.
               </p>
             </div>
 
@@ -499,186 +631,57 @@ export default function Home() {
                   {timelineWeeks.map((item, i) => {
                     const isActive = activeWeek === i;
                     return (
-                      <button
-                        key={i}
-                        onClick={() => setActiveWeek(i)}
-                        className={`w-full text-left p-4 sm:p-5 rounded-2xl border transition-all duration-300 flex gap-4 cursor-pointer focus:outline-none`}
-                        style={{
-                          borderColor: isActive ? item.color : "rgba(255, 255, 255, 0.05)",
-                          backgroundColor: isActive ? `${item.color}0a` : "rgba(255, 255, 255, 0.02)"
-                        }}
-                      >
-                        <div
-                          className="w-10 h-10 sm:w-12 sm:h-12 rounded-full flex items-center justify-center font-bold shrink-0 text-sm sm:text-base transition-all duration-300"
+                      <div key={i} className="space-y-3">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setActiveWeek(i);
+                            setMobileInlineWeek(i);
+                          }}
+                          className={`w-full text-left p-4 sm:p-5 rounded-2xl border transition-all duration-300 flex gap-4 cursor-pointer focus:outline-none`}
                           style={{
-                            backgroundColor: isActive ? item.color : "rgba(255, 255, 255, 0.05)",
-                            color: isActive ? "#060608" : "#a1a1aa",
-                            boxShadow: isActive ? `0 0 20px -2px ${item.color}` : "none"
+                            borderColor: isActive ? item.color : "rgba(255, 255, 255, 0.05)",
+                            backgroundColor: isActive ? `${item.color}0a` : "rgba(255, 255, 255, 0.02)"
                           }}
                         >
-                          W{i + 1}
-                        </div>
-                        <div>
-                          <h4
-                            className="font-bold text-base sm:text-lg transition-colors duration-300"
-                            style={{ color: isActive ? item.color : "#e4e4e7" }}
+                          <div
+                            className="w-10 h-10 sm:w-12 sm:h-12 rounded-full flex items-center justify-center font-bold shrink-0 text-sm sm:text-base transition-all duration-300"
+                            style={{
+                              backgroundColor: isActive ? item.color : "rgba(255, 255, 255, 0.05)",
+                              color: isActive ? "#060608" : "#a1a1aa",
+                              boxShadow: isActive ? `0 0 20px -2px ${item.color}` : "none"
+                            }}
                           >
-                            {item.title}
-                          </h4>
-                          <p className="text-xs sm:text-sm text-zinc-400 mt-1">{item.desc}</p>
-                        </div>
-                      </button>
+                            W{i + 1}
+                          </div>
+                          <div>
+                            <h4
+                              className="font-bold text-base sm:text-lg transition-colors duration-300"
+                              style={{ color: isActive ? item.color : "#e4e4e7" }}
+                            >
+                              {item.title}
+                            </h4>
+                            <p className="text-xs sm:text-sm text-zinc-400 mt-1">{item.desc}</p>
+                          </div>
+                        </button>
+                        {mobileInlineWeek === i && (
+                          <div className="lg:hidden">{visualizerCard}</div>
+                        )}
+                      </div>
                     );
                   })}
                 </div>
               </div>
 
-              {/* Right Side: Interactive Visualizer (Changes colors dynamically) */}
-              <div className="lg:col-span-7">
-                <div
-                  className="glass-panel p-5 sm:p-7 rounded-3xl min-h-[380px] sm:min-h-[430px] flex flex-col justify-between relative overflow-hidden transition-all duration-500"
-                  style={{
-                    borderColor: `${timelineWeeks[activeWeek].color}40`,
-                    boxShadow: `0 0 40px -15px ${timelineWeeks[activeWeek].color}30`
-                  }}
-                >
-                  {/* Decorative background grid */}
-                  <div className="absolute inset-0 bg-[radial-gradient(rgba(255,255,255,0.02)_1px,transparent_1px)] [background-size:16px_16px] pointer-events-none"></div>
-
-                  {/* Dynamic Graphic Top Header */}
-                  <div className="relative z-10 flex items-center justify-between border-b border-white/5 pb-4">
-                    <span className="text-xs font-semibold uppercase tracking-widest text-zinc-500">Timeline Interactive Visualizer</span>
-                    <span
-                      className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold"
-                      style={{
-                        backgroundColor: `${timelineWeeks[activeWeek].color}1a`,
-                        color: timelineWeeks[activeWeek].color
-                      }}
-                    >
-                      <span
-                        className="w-1.5 h-1.5 rounded-full animate-ping"
-                        style={{ backgroundColor: timelineWeeks[activeWeek].color }}
-                      ></span>
-                      Interactive Demo
-                    </span>
-                  </div>
-
-                  {/* Graphic Visual Representation Box */}
-                  <div className="relative z-10 my-6 flex-1 min-h-[220px] rounded-2xl bg-zinc-950/60 border border-white/5 flex items-center justify-center p-4">
-
-                    {/* SVG Interactive Node Visualizer */}
-                    <svg className="w-full h-full max-h-[240px] select-none" viewBox="0 0 100 100">
-                      {/* Connection lines */}
-                      {timelineWeeks[activeWeek].connections.map((conn, idx) => {
-                        const fromNode = timelineWeeks[activeWeek].nodes[conn.from];
-                        const toNode = timelineWeeks[activeWeek].nodes[conn.to];
-                        if (!fromNode || !toNode) return null;
-                        return (
-                          <line
-                            key={idx}
-                            x1={fromNode.x}
-                            y1={fromNode.y}
-                            x2={toNode.x}
-                            y2={toNode.y}
-                            stroke={timelineWeeks[activeWeek].color}
-                            strokeOpacity="0.4"
-                            strokeWidth="1.2"
-                            strokeDasharray={idx % 2 === 0 ? "3,3" : "none"}
-                            className="animate-[dash_10s_linear_infinite]"
-                          />
-                        );
-                      })}
-
-                      {/* Display Nodes */}
-                      {timelineWeeks[activeWeek].nodes.map((node, idx) => {
-                        const isStudentActive = node.role === "student-active";
-                        const isExpert = node.role === "expert";
-                        const isTarget = node.role === "target";
-
-                        let fillColor = "rgb(39, 39, 42)"; // zinc-800
-                        let strokeColor = "rgb(113, 113, 122)"; // zinc-500
-                        let radius = 4;
-                        const textOffset = 6;
-
-                        if (isStudentActive) {
-                          fillColor = timelineWeeks[activeWeek].color;
-                          strokeColor = "#ffffff";
-                          radius = 5.5;
-                        } else if (isExpert) {
-                          fillColor = "#ffffff";
-                          strokeColor = timelineWeeks[activeWeek].color;
-                          radius = 6.5;
-                        } else if (isTarget) {
-                          fillColor = timelineWeeks[activeWeek].color;
-                          strokeColor = timelineWeeks[activeWeek].color;
-                          radius = 5.5;
-                        }
-
-                        return (
-                          <g key={idx} className="cursor-help">
-                            {/* Outer glow ring for active node */}
-                            {(isStudentActive || isExpert) && (
-                              <circle
-                                cx={node.x}
-                                cy={node.y}
-                                r={radius + 3.5}
-                                fill={timelineWeeks[activeWeek].color}
-                                fillOpacity="0.15"
-                                className="animate-ping"
-                              />
-                            )}
-                            <circle
-                              cx={node.x}
-                              cy={node.y}
-                              r={radius}
-                              fill={fillColor}
-                              stroke={strokeColor}
-                              strokeWidth="1.5"
-                              className="transition-all duration-300"
-                            />
-                            <text
-                              x={node.x}
-                              y={node.y + radius + textOffset}
-                              className="fill-zinc-300 font-bold text-[4px]"
-                              textAnchor="middle"
-                            >
-                              {node.label}
-                            </text>
-                          </g>
-                        );
-                      })}
-                    </svg>
-                  </div>
-
-                  {/* Dynamic Graphic Details Description */}
-                  <div className="relative z-10 border-t border-white/5 pt-4">
-                    <p
-                      className="text-sm font-bold mb-1"
-                      style={{ color: timelineWeeks[activeWeek].color }}
-                    >
-                      {timelineWeeks[activeWeek].title}
-                    </p>
-                    <p className="text-zinc-400 text-xs sm:text-sm leading-relaxed mb-4">{timelineWeeks[activeWeek].details}</p>
-
-                    {/* Progress Bar / Metric Badge */}
-                    <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 bg-white/[0.02] border border-white/5 rounded-xl px-4 py-2.5">
-                      <span className="text-xs text-zinc-400 font-semibold">{timelineWeeks[activeWeek].metrics.type}: <strong className="text-zinc-100">{timelineWeeks[activeWeek].metrics.value}</strong></span>
-                      <div className="flex items-center gap-2 w-full sm:w-32">
-                        <div className="h-1.5 w-full bg-zinc-800 rounded-full overflow-hidden">
-                          <div
-                            className="h-full rounded-full transition-all duration-1000 ease-out"
-                            style={{
-                              width: `${timelineWeeks[activeWeek].metrics.progress}%`,
-                              backgroundColor: timelineWeeks[activeWeek].color
-                            }}
-                          />
-                        </div>
-                        <span className="text-[10px] text-zinc-500 font-bold shrink-0">{timelineWeeks[activeWeek].metrics.progress}%</span>
-                      </div>
-                    </div>
-                  </div>
-
-                </div>
+              {/* Right Side: Interactive Visualizer (Always shown on desktop; shown below list on mobile until a week is tapped) */}
+              <div
+                className={
+                  mobileInlineWeek === null
+                    ? "lg:col-span-7"
+                    : "hidden lg:block lg:col-span-7"
+                }
+              >
+                {visualizerCard}
               </div>
 
             </div>
@@ -734,85 +737,132 @@ export default function Home() {
               </p>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-8 md:gap-12 max-w-6xl mx-auto">
+            <div className="max-w-4xl mx-auto space-y-4 sm:space-y-6">
               {[
                 {
-                  name: "Aarav Sharma",
+                  name: "Vikash Kumar",
+                  role: "PCMB Expert",
+                  location: "Samastipur, Bihar",
+                  bio: "6 years of teaching experience in Physics, Chemistry, Maths, and Biology. Mentored 100+ topper students with clear concepts and disciplined exam prep.",
+                  photo: "/mentor-vikash.png",
+                  color: "#03AED2",
+                  cutout: true,
+                  imageClass: "object-cover object-[50%_10%] scale-[1.16] group-hover:scale-[1.2]"
+                },
+                {
+                  name: "Priyanka Kumari",
+                  role: "Arts Expert",
+                  location: "Samastipur, Bihar",
+                  bio: "4 years of teaching experience in Arts. Cleared multiple general competition exams. Helps students build simple study habits and clear exam strategy.",
+                  photo: "/mentor-priyanka.jpg",
+                  color: "#F8DE22",
+                  cutout: false,
+                  imageClass: "object-cover object-top group-hover:scale-[1.03]"
+                },
+                {
+                  name: "Avinash Kumar",
+                  role: "AI/ML Engineer",
+                  location: "Samastipur, Bihar",
+                  bio: "3 years of teaching and 2 years of tech industry experience. Helps students build coding skills, tech clarity, and strong problem-solving habits.",
+                  photo: "/mentor-avinash.jpg",
+                  color: "#F45B26",
+                  cutout: false,
+                  imageClass: "object-cover object-[50%_35%] group-hover:scale-[1.03]"
+                },
+                {
+                  name: "Dheeraj Kumar",
+                  role: "Data Engineer",
+                  location: "Hyderabad, Telangana",
+                  bio: "Guides students exploring data, analytics, and modern engineering careers with strong fundamentals and practical direction.",
+                  photo: "/mentor-dheeraj.jpg",
+                  color: "#D12052",
+                  cutout: false,
+                  imageClass: "object-cover object-[50%_18%] group-hover:scale-[1.03]"
+                },
+                {
+                  name: "Sabyasachi Panda",
                   role: "Software Engineer",
-                  location: "From Patna, now at Bangalore",
-                  photo: "/mentor1.png",
-                  color: "#03AED2"
-                },
-                {
-                  name: "Neha Verma",
-                  role: "Product Designer",
-                  location: "From Ranchi, now at Delhi",
-                  photo: "/mentor2.png",
-                  color: "#F8DE22"
-                },
-                {
-                  name: "Kabir Mehta",
-                  role: "Content Creator",
-                  location: "From Muzaffarpur, now at Mumbai",
-                  photo: "/mentor3.png",
-                  color: "#F45B26"
+                  location: "Baleswar, Odisha",
+                  bio: "Helps students learn core programming, build real-world projects, and plan their path into software engineering.",
+                  photo: "/mentor-sabyasachi.jpg",
+                  color: "#03AED2",
+                  cutout: false,
+                  imageClass: "object-cover object-[50%_26%] scale-[1.38] group-hover:scale-[1.42]"
                 }
-              ].map((mentor, i) => (
-                <div
-                  key={i}
-                  className="glass-panel p-8 rounded-3xl text-center group hover:bg-white/[0.03] transition-all duration-300 relative overflow-hidden"
-                  style={{
-                    borderColor: `${mentor.color}25`,
-                    boxShadow: `0 0 30px -15px ${mentor.color}20`
-                  }}
-                >
-                  {/* Subtle colored mesh background inside card */}
+              ].map((mentor, i) => {
+                const isReversed = i % 2 === 0;
+                return (
                   <div
-                    className="absolute -top-10 -right-10 w-24 h-24 rounded-full blur-[40px] opacity-20 pointer-events-none"
-                    style={{ backgroundColor: mentor.color }}
-                  ></div>
-
-                  {/* Mentor avatar circular container */}
-                  <div className="relative w-32 h-32 mx-auto mb-6">
+                    key={mentor.name}
+                    className={`glass-panel rounded-2xl sm:rounded-3xl flex items-stretch relative overflow-hidden group transition-all duration-300 hover:bg-white/[0.03] ${
+                      isReversed ? "flex-row-reverse" : "flex-row"
+                    }`}
+                    style={{
+                      borderColor: `${mentor.color}30`,
+                      boxShadow: `0 0 30px -18px ${mentor.color}28`
+                    }}
+                  >
+                    {/* Subtle colored accent glow */}
                     <div
-                      className="absolute inset-0 rounded-full blur-md opacity-30 group-hover:opacity-60 transition-all duration-500 scale-105"
+                      className={`absolute -top-12 ${isReversed ? "-left-12" : "-right-12"} w-32 h-32 rounded-full blur-[50px] opacity-20 pointer-events-none`}
                       style={{ backgroundColor: mentor.color }}
-                    ></div>
-                    <div className="relative w-full h-full rounded-full border-2 border-white/10 overflow-hidden shadow-xl shadow-black/35 group-hover:scale-[1.03] group-hover:border-white/20 transition-all duration-300">
+                    />
+
+                    {/* Photo Column — Full-Bleed Flush to Card Edge */}
+                    <div
+                      className={`relative z-10 w-[40%] sm:w-[220px] md:w-[245px] min-h-[210px] sm:min-h-[265px] shrink-0 overflow-hidden ${
+                        mentor.cutout
+                          ? "bg-[radial-gradient(circle_at_50%_30%,rgba(3,174,210,0.22),#0e1118_78%)]"
+                          : ""
+                      }`}
+                    >
                       <Image
                         src={mentor.photo}
                         alt={mentor.name}
-                        width={128}
-                        height={128}
-                        className="w-full h-full object-cover pointer-events-none"
+                        fill
+                        sizes="(max-width: 640px) 40vw, (max-width: 768px) 220px, 245px"
+                        className={`${mentor.imageClass} transition-transform duration-300 pointer-events-none`}
                       />
                     </div>
-                  </div>
 
-                  <h3 className="text-xl sm:text-2xl font-extrabold text-white mb-2">{mentor.name}</h3>
+                    {/* Text Column */}
+                    <div className="relative z-10 flex-1 min-w-0 text-left flex flex-col justify-center p-4 sm:p-7">
+                      <h3 className="text-lg sm:text-2xl font-extrabold text-white leading-tight mb-1">
+                        {mentor.name}
+                      </h3>
 
-                  {/* Styled Role Badge */}
-                  <div className="inline-flex px-3 py-1 rounded-full text-xs font-black tracking-wider uppercase mb-4"
-                    style={{
-                      backgroundColor: `${mentor.color}15`,
-                      color: mentor.color,
-                      border: `1px solid ${mentor.color}35`
-                    }}
-                  >
-                    {mentor.role}
-                  </div>
+                      <p
+                        className="text-xs sm:text-sm font-semibold tracking-wide mb-2.5"
+                        style={{ color: mentor.color }}
+                      >
+                        {mentor.role}
+                      </p>
 
-                  {/* Styled Location Path */}
-                  <div className="flex items-center justify-center gap-2 text-zinc-400 text-sm sm:text-base mt-2">
-                    <svg className="w-4 h-4 text-zinc-500 shrink-0" fill="currentColor" viewBox="0 0 20 20">
-                      <path fillRule="evenodd" d="M5.05 4.05a7 7 0 119.9 9.9L10 18.9l-4.95-4.95a7 7 0 010-9.9zM10 11a2 2 0 100-4 2 2 0 000 4z" clipRule="evenodd" />
-                    </svg>
-                    <span>
-                      {mentor.location.split(',')[0]} <span className="text-zinc-500">→</span> <strong className="text-zinc-200">{mentor.location.split(',')[1].replace('now at ', '').trim()}</strong>
-                    </span>
+                      <p className="text-zinc-400 text-xs sm:text-sm md:text-[15px] leading-relaxed">
+                        {mentor.bio}
+                      </p>
+
+                      {mentor.location && (
+                        <div className="flex items-center gap-1.5 text-zinc-400 text-[11px] sm:text-xs mt-2.5">
+                          <svg className="w-3.5 h-3.5 text-zinc-500 shrink-0" fill="currentColor" viewBox="0 0 20 20">
+                            <path fillRule="evenodd" d="M5.05 4.05a7 7 0 119.9 9.9L10 18.9l-4.95-4.95a7 7 0 010-9.9zM10 11a2 2 0 100-4 2 2 0 000 4z" clipRule="evenodd" />
+                          </svg>
+                          <span className="truncate">
+                            {mentor.location.includes("now at ") ? (
+                              <>
+                                {mentor.location.split(',')[0]} <span className="text-zinc-500">→</span>{" "}
+                                <strong className="text-zinc-200">{mentor.location.split(',')[1].replace('now at ', '').trim()}</strong>
+                              </>
+                            ) : (
+                              mentor.location
+                            )}
+                          </span>
+                        </div>
+                      )}
+                    </div>
                   </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           </div>
         </section>
@@ -941,8 +991,61 @@ export default function Home() {
           </div>
         </section>
 
+        {/* Final CTA */}
+        <section id="cta" className="py-10 sm:py-12 md:py-14 bg-[#09090c] border-t border-white/5 relative overflow-hidden">
+          {/* Glowing backdrop with our brand colors */}
+          <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[600px] bg-gradient-to-tr from-[#03AED2]/10 via-[#F45B26]/5 to-[#D12052]/10 rounded-full blur-[150px] pointer-events-none"></div>
+
+          <div className="max-w-5xl mx-auto px-4 sm:px-6 md:px-8 text-center relative z-10">
+
+            <h2 className="text-3xl sm:text-4xl md:text-5xl font-extrabold tracking-[-0.03em] text-white mb-4 leading-[1.12]">
+              Ready to go from{" "}
+              <br className="sm:hidden" />
+              <span className="text-zinc-500">confusion</span> to{" "}
+              <span className="text-[#F8DE22]">clarity</span>?
+            </h2>
+
+            <p className="text-lg sm:text-xl md:text-2xl text-zinc-400 mb-12 max-w-2xl mx-auto leading-relaxed">
+              Join hundreds of students transforming their future
+            </p>
+
+            <div className="flex flex-col items-center justify-center gap-6">
+              <button
+                type="button"
+                onClick={() => setIsClarityModalOpen(true)}
+                className="bg-[linear-gradient(135deg,#F45B26_0%,#D12052_100%)] hover:brightness-110 text-white px-5 sm:px-9 py-3.5 sm:py-4 rounded-full text-[13px] sm:text-base font-extrabold whitespace-nowrap text-center transition-all duration-300 hover:scale-[1.03] active:scale-95 shadow-[0_12px_34px_-8px_rgba(244,91,38,0.55)] cursor-pointer"
+              >
+                Book Your Free Career Clarity Session
+              </button>
+
+              <div className="flex items-center gap-2 text-zinc-400 text-sm sm:text-base font-semibold">
+                <a
+                  href="https://wa.me/918789198034"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label="Chat on WhatsApp"
+                  className="hover:scale-110 transition-transform"
+                >
+                  <svg className="w-5 h-5 text-[#25D366] shrink-0" fill="currentColor" viewBox="0 0 24 24">
+                    <path d="M.057 24l1.687-6.163c-1.041-1.804-1.588-3.849-1.587-5.946C.06 5.348 5.397.01 12.008.01c3.202.001 6.212 1.246 8.477 3.514 2.266 2.268 3.507 5.28 3.505 8.484-.004 6.657-5.34 11.997-11.953 11.997-2.005-.001-3.973-.502-5.724-1.455L0 24zm6.59-4.846c1.6.95 3.188 1.449 4.825 1.451 5.436 0 9.86-4.37 9.864-9.799.002-2.63-1.023-5.101-2.885-6.965C16.59 1.988 14.113.96 11.498.96c-5.442 0-9.866 4.372-9.87 9.802 0 1.96.512 3.878 1.483 5.581l-.975 3.56 3.655-.957zm11.585-7.719c-.315-.158-1.86-.918-2.149-1.023-.289-.104-.499-.158-.709.158-.21.316-.814 1.024-.997 1.233-.183.21-.367.236-.682.079-.315-.158-1.33-.49-2.534-1.562-.936-.836-1.57-1.868-1.753-2.185-.183-.316-.02-.486.138-.643.142-.142.315-.368.473-.552.158-.184.21-.316.315-.527.105-.21.053-.395-.026-.553-.079-.158-.709-1.71-.972-2.34-.256-.615-.517-.532-.709-.541-.184-.01-.395-.012-.605-.012s-.552.079-.841.395c-.289.316-1.102 1.079-1.102 2.632 0 1.553 1.13 3.053 1.288 3.264.158.21 2.224 3.397 5.388 4.757.753.324 1.34.518 1.799.663.759.241 1.45.207 1.996.126.609-.09 1.86-.761 2.122-1.474.263-.711.263-1.316.184-1.448-.079-.131-.289-.21-.604-.368z" />
+                  </svg>
+                </a>
+                <span>
+                  or call:-{" "}
+                  <a
+                    href="tel:+918789198034"
+                    className="text-[#25D366] hover:text-[#03AED2] transition-colors underline underline-offset-4 font-bold"
+                  >
+                    8789198034
+                  </a>
+                </span>
+              </div>
+            </div>
+          </div>
+        </section>
+
         {/* FAQ Section */}
-        <section id="faq" className="py-10 sm:py-12 md:py-14 bg-[#09090c] border-t border-white/5">
+        <section id="faq" className="py-10 sm:py-12 md:py-14 bg-[#060608] border-t border-white/5">
           <div className="max-w-3xl mx-auto px-4 sm:px-6 md:px-8">
             <div className="text-center mb-8">
               <h2 className="text-2xl sm:text-3xl md:text-4xl font-extrabold tracking-tight text-white">
@@ -995,59 +1098,6 @@ export default function Home() {
                   </div>
                 );
               })}
-            </div>
-          </div>
-        </section>
-
-        {/* Final CTA */}
-        <section id="cta" className="py-10 sm:py-12 md:py-14 bg-[#060608] border-t border-white/5 relative overflow-hidden">
-          {/* Glowing backdrop with our brand colors */}
-          <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[600px] bg-gradient-to-tr from-[#03AED2]/10 via-[#F45B26]/5 to-[#D12052]/10 rounded-full blur-[150px] pointer-events-none"></div>
-
-          <div className="max-w-5xl mx-auto px-4 sm:px-6 md:px-8 text-center relative z-10">
-
-            <h2 className="text-3xl sm:text-4xl md:text-5xl font-extrabold tracking-[-0.03em] text-white mb-4 leading-[1.12]">
-              Ready to go from{" "}
-              <br className="sm:hidden" />
-              <span className="text-zinc-500">confusion</span> to{" "}
-              <span className="text-[#F8DE22]">clarity</span>?
-            </h2>
-
-            <p className="text-lg sm:text-xl md:text-2xl text-zinc-400 mb-12 max-w-2xl mx-auto leading-relaxed">
-              Join hundreds of students transforming their future
-            </p>
-
-            <div className="flex flex-col items-center justify-center gap-6">
-              <button
-                type="button"
-                onClick={() => setIsClarityModalOpen(true)}
-                className="bg-[linear-gradient(135deg,#F45B26_0%,#D12052_100%)] hover:brightness-110 text-white px-5 sm:px-9 py-3.5 sm:py-4 rounded-full text-[13px] sm:text-base font-extrabold whitespace-nowrap text-center transition-all duration-300 hover:scale-[1.03] active:scale-95 shadow-[0_12px_34px_-8px_rgba(244,91,38,0.55)] cursor-pointer"
-              >
-                Book Your Free Career Clarity Session
-              </button>
-
-              <div className="flex items-center gap-2 text-zinc-400 text-sm sm:text-base font-semibold">
-                <a
-                  href="https://wa.me/918789198034"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  aria-label="Chat on WhatsApp"
-                  className="hover:scale-110 transition-transform"
-                >
-                  <svg className="w-5 h-5 text-[#25D366] shrink-0" fill="currentColor" viewBox="0 0 24 24">
-                    <path d="M.057 24l1.687-6.163c-1.041-1.804-1.588-3.849-1.587-5.946C.06 5.348 5.397.01 12.008.01c3.202.001 6.212 1.246 8.477 3.514 2.266 2.268 3.507 5.28 3.505 8.484-.004 6.657-5.34 11.997-11.953 11.997-2.005-.001-3.973-.502-5.724-1.455L0 24zm6.59-4.846c1.6.95 3.188 1.449 4.825 1.451 5.436 0 9.86-4.37 9.864-9.799.002-2.63-1.023-5.101-2.885-6.965C16.59 1.988 14.113.96 11.498.96c-5.442 0-9.866 4.372-9.87 9.802 0 1.96.512 3.878 1.483 5.581l-.975 3.56 3.655-.957zm11.585-7.719c-.315-.158-1.86-.918-2.149-1.023-.289-.104-.499-.158-.709.158-.21.316-.814 1.024-.997 1.233-.183.21-.367.236-.682.079-.315-.158-1.33-.49-2.534-1.562-.936-.836-1.57-1.868-1.753-2.185-.183-.316-.02-.486.138-.643.142-.142.315-.368.473-.552.158-.184.21-.316.315-.527.105-.21.053-.395-.026-.553-.079-.158-.709-1.71-.972-2.34-.256-.615-.517-.532-.709-.541-.184-.01-.395-.012-.605-.012s-.552.079-.841.395c-.289.316-1.102 1.079-1.102 2.632 0 1.553 1.13 3.053 1.288 3.264.158.21 2.224 3.397 5.388 4.757.753.324 1.34.518 1.799.663.759.241 1.45.207 1.996.126.609-.09 1.86-.761 2.122-1.474.263-.711.263-1.316.184-1.448-.079-.131-.289-.21-.604-.368z" />
-                  </svg>
-                </a>
-                <span>
-                  or call:-{" "}
-                  <a
-                    href="tel:+918789198034"
-                    className="text-[#25D366] hover:text-[#03AED2] transition-colors underline underline-offset-4 font-bold"
-                  >
-                    8789198034
-                  </a>
-                </span>
-              </div>
             </div>
           </div>
         </section>
