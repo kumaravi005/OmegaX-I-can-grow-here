@@ -16,7 +16,11 @@
    - Creates `mentor_notes` (private mentor/admin notes), `weekly_checkins` (student mood & study-hour logs), and `resources` (curated mentor library).
 5. Paste and run `supabase/migrations/0004_live_polish.sql`.
    - Adds `users.is_active`, student `streak_days` / `last_active_at`, task extension request columns, and enables Supabase Realtime publication on `messages` & `notifications`.
-6. Optionally run `supabase/seed.sql` to populate the 6 starter achievement badges and 3 starter task templates (safe & idempotent).
+6. Paste and run `supabase/migrations/0005_cohorts_and_tracks.sql`.
+   - Adds the 7 `career_track` values (`board_excellence`, `engineering`, `medical`, `general_competition`, `commerce`, `defence`, `explorer`), `board_focus`, `cohorts`, `cohort_members`, and mentor-moderated `cohort_messages` with Realtime.
+7. Paste and run `supabase/migrations/0006_subject_mentors.sql`.
+   - Adds `subject` to `mentor_assignments` for multi-subject teachers (e.g. Maths, Science, English) and isolates `student_tasks`, `submissions`, and cohort moderation strictly per mentor.
+8. Optionally run `supabase/seed.sql` to populate the 6 starter achievement badges and 3 starter task templates (safe & idempotent).
 
 ## 2b. Optional Free Keep-Alive (Prevents 7-Day Auto-Pause)
 After deploying to Vercel, add a GitHub Actions secret:
