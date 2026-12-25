@@ -41,7 +41,7 @@ export async function POST(request: Request) {
 
     const { data: st } = await admin
       .from("student_tasks")
-      .select("id, student_id, deadline, tasks(title), student_profiles(user_id)")
+      .select("id, student_id, assigned_by, deadline, tasks(title), student_profiles(user_id)")
       .eq("id", parsed.data.studentTaskId)
       .single();
 
@@ -56,18 +56,7 @@ export async function POST(request: Request) {
         .eq("user_id", user.id)
         .single();
 
-      if (!mentor) {
-        return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-      }
-
-      const { data: assignment } = await admin
-        .from("mentor_assignments")
-        .select("id")
-        .eq("student_id", st.student_id)
-        .eq("mentor_id", mentor.id)
-        .maybeSingle();
-
-      if (!assignment) {
+      if (!mentor || st.assigned_by !== mentor.id) {
         return NextResponse.json({ error: "Forbidden" }, { status: 403 });
       }
     }

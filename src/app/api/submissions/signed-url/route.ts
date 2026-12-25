@@ -30,7 +30,7 @@ export async function GET(request: Request) {
     const admin = createAdminClient();
     const { data: submission } = await admin
       .from("submissions")
-      .select("student_id, attachment_url")
+      .select("student_id, attachment_url, student_tasks(assigned_by)")
       .eq("student_task_id", studentTaskId)
       .maybeSingle();
 
@@ -61,13 +61,10 @@ export async function GET(request: Request) {
         .eq("user_id", user.id)
         .single();
       if (mentor) {
-        const { data: assignment } = await admin
-          .from("mentor_assignments")
-          .select("id")
-          .eq("student_id", submission.student_id)
-          .eq("mentor_id", mentor.id)
-          .maybeSingle();
-        allowed = Boolean(assignment);
+        const stObj = Array.isArray(submission.student_tasks)
+          ? submission.student_tasks[0]
+          : submission.student_tasks;
+        allowed = stObj?.assigned_by === mentor.id;
       }
     }
 

@@ -7,6 +7,8 @@ import {
 } from "@/backend/lib/auth";
 import { createClient } from "@/backend/supabase/server";
 import { createAdminClient } from "@/backend/supabase/admin";
+import { CAREER_TRACK_IDS, type CareerTrack } from "@/backend/lib/tracks";
+import { syncStudentCohort } from "@/backend/lib/cohorts";
 
 const createUserSchema = z.object({
   mobile: z
@@ -20,6 +22,8 @@ const createUserSchema = z.object({
   fullName: z.string().trim().min(2, "Full name is required"),
   classLevel: z.coerce.number().int().min(8).max(12).optional(),
   board: z.string().trim().optional(),
+  careerTrack: z.enum(CAREER_TRACK_IDS).optional(),
+  boardFocus: z.boolean().optional(),
   fatherName: z.string().trim().optional(),
   address: z.string().trim().optional(),
   schoolName: z.string().trim().optional(),
@@ -96,6 +100,8 @@ export async function POST(request: Request) {
       fullName,
       classLevel,
       board,
+      careerTrack,
+      boardFocus,
       fatherName,
       address,
       schoolName,
@@ -157,26 +163,42 @@ export async function POST(request: Request) {
     }
 
     if (role === "student") {
-      const { error: profileError } = await admin
+      const resolvedTrack = (careerTrack ?? "explorer") as CareerTrack;
+      const resolvedBoardFocus =
+        resolvedTrack === "board_excellence" ? true : Boolean(boardFocus);
+
+      const { data: createdProfile, error: profileError } = await admin
         .from("student_profiles")
         .insert({
           user_id: userId,
           full_name: fullName,
           class_level: classLevel!,
           board: board ?? "CBSE",
+          career_track: resolvedTrack,
+          board_focus: resolvedBoardFocus,
           father_name: fatherName ?? "",
           address: address ?? "",
           school_name: schoolName ?? "",
           city: city ?? "",
-        });
+        })
+        .select("id")
+        .single();
 
-      if (profileError) {
+      if (profileError || !createdProfile) {
         await admin.auth.admin.deleteUser(userId);
         return NextResponse.json(
-          { error: `Account creation rolled back: ${profileError.message}` },
+          { error: `Account creation rolled back: ${profileError?.message ?? "profile failed"}` },
           { status: 500 }
         );
       }
+
+      // Auto-place student into their matching Class Band + Career Track cohort.
+      await syncStudentCohort(admin, {
+        studentId: createdProfile.id,
+        classLevel: classLevel!,
+        careerTrack: resolvedTrack,
+        board: board ?? "CBSE",
+      });
     } else if (role === "mentor") {
       const expertiseList = (expertise ?? "")
         .split(",")

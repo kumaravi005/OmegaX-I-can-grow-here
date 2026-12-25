@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { isValidIndianMobile, normalizeMobile } from "@/backend/lib/auth";
+import { CAREER_TRACK_IDS } from "@/backend/lib/tracks";
 import { isSupabaseConfigured } from "@/backend/supabase/env";
 import { createAdminClient } from "@/backend/supabase/admin";
 import { createClient } from "@/backend/supabase/server";
@@ -9,6 +10,8 @@ const leadSchema = z.object({
   fullName: z.string().trim().min(2, "Please enter the student's full name"),
   classLevel: z.coerce.number().int().min(8).max(12),
   board: z.enum(["CBSE", "BSEB", "ICSE", "Other State Board"]),
+  careerTrack: z.enum(CAREER_TRACK_IDS).default("explorer"),
+  boardFocus: z.boolean().default(false),
   mobile: z
     .string()
     .min(10, "Enter a valid 10-digit mobile number")
@@ -88,6 +91,11 @@ export async function POST(request: Request) {
         full_name: parsed.data.fullName,
         class_level: parsed.data.classLevel,
         board: parsed.data.board,
+        career_track: parsed.data.careerTrack,
+        board_focus:
+          parsed.data.careerTrack === "board_excellence"
+            ? true
+            : parsed.data.boardFocus,
         mobile: normalizedPhone,
         father_name: parsed.data.fatherName,
         address: parsed.data.address,
@@ -121,7 +129,7 @@ export async function GET() {
     const admin = createAdminClient();
     const { data, error } = await admin
       .from("clarity_requests")
-      .select("id, full_name, class_level, board, mobile, father_name, address, selected_plan, status, notes, created_at")
+      .select("id, full_name, class_level, board, career_track, board_focus, mobile, father_name, address, selected_plan, status, notes, created_at")
       .order("created_at", { ascending: false })
       .limit(100);
 
