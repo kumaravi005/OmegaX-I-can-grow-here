@@ -150,9 +150,9 @@ export function AdminDashboardClient({
   const [selectedSubjectByStudent, setSelectedSubjectByStudent] = useState<Record<string, string>>({});
   const [customSubjectByStudent, setCustomSubjectByStudent] = useState<Record<string, string>>({});
   const [primaryToggleByStudent, setPrimaryToggleByStudent] = useState<Record<string, boolean>>({});
-  const cohorts: CohortGroupData[] = previewMode
-    ? MOCK_COHORTS
-    : (initialCohorts ?? []);
+  const [cohorts, setCohorts] = useState<CohortGroupData[]>(
+    previewMode ? MOCK_COHORTS : (initialCohorts ?? [])
+  );
   const [mentors, setMentors] = useState<MentorSummary[]>(
     previewMode ? MOCK_MENTORS : (initialMentors ?? [])
   );
@@ -401,6 +401,31 @@ export function AdminDashboardClient({
       );
     }
     setToast(nextActive ? "Account reactivated." : "Account deactivated.");
+  }
+
+  async function handleAssignCohortMentor(
+    cohortId: string,
+    mentorId: string | null
+  ) {
+    if (!previewMode) {
+      const res = await fetch("/api/admin/cohorts", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ cohortId, mentorId }),
+      });
+      if (!res.ok) {
+        const err = await res.json();
+        setToast(err.error ?? "Could not assign cohort mentor.");
+        return;
+      }
+    }
+    setCohorts((prev) =>
+      prev.map((c) => (c.id === cohortId ? { ...c, mentorId } : c))
+    );
+    const label = mentorId
+      ? mentors.find((m) => m.id === mentorId)?.fullName ?? "mentor"
+      : "No mentor";
+    setToast(`Cohort mentor updated: ${label}.`);
   }
 
   async function handleSwitchStudentTrack(
@@ -1639,6 +1664,29 @@ export function AdminDashboardClient({
                         {m.fullName}
                       </span>
                     ))}
+                  </div>
+                  <div className="pt-2 border-t border-slate-100 flex items-center justify-between gap-2">
+                    <span className="text-[11px] font-medium text-slate-500 shrink-0">
+                      Mentor
+                    </span>
+                    <select
+                      aria-label={`Mentor for ${coh.name}`}
+                      value={coh.mentorId ?? ""}
+                      onChange={(e) =>
+                        handleAssignCohortMentor(
+                          coh.id,
+                          e.target.value || null
+                        )
+                      }
+                      className="flex-1 min-w-0 rounded-lg bg-slate-50 border border-slate-200 px-2.5 py-1 text-[11px] font-medium text-slate-700 focus:outline-none focus:border-indigo-500"
+                    >
+                      <option value="">Unassigned</option>
+                      {mentors.map((m) => (
+                        <option key={m.id} value={m.id}>
+                          {m.fullName}
+                        </option>
+                      ))}
+                    </select>
                   </div>
                 </div>
               ))

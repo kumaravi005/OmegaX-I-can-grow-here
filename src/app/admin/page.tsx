@@ -74,7 +74,7 @@ export default async function AdminDashboardPage() {
       .limit(100),
     supabase
       .from("cohorts")
-      .select("id, name, career_track, class_band, board_scope")
+      .select("id, name, career_track, class_band, board_scope, mentor_id")
       .order("name", { ascending: true }),
     supabase
       .from("cohort_members")
@@ -218,6 +218,7 @@ export default async function AdminDashboardPage() {
       careerTrack: c.career_track as CareerTrack,
       classBand: c.class_band,
       boardScope: c.board_scope,
+      mentorId: c.mentor_id ?? null,
       members,
       messages: [],
     };

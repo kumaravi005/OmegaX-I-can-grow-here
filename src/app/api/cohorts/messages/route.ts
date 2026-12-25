@@ -62,25 +62,7 @@ export async function POST(request: Request) {
           .select("id, mentor_id")
           .eq("id", parsed.data.cohortId)
           .maybeSingle();
-        if (cohort?.mentor_id === mentor.id) {
-          allowed = true;
-        } else {
-          const { data: memberAssignments } = await admin
-            .from("cohort_members")
-            .select("student_id")
-            .eq("cohort_id", parsed.data.cohortId);
-          const sIds = (memberAssignments ?? []).map((m) => m.student_id);
-          if (sIds.length > 0) {
-            const { data: link } = await admin
-              .from("mentor_assignments")
-              .select("id")
-              .eq("mentor_id", mentor.id)
-              .in("student_id", sIds)
-              .limit(1)
-              .maybeSingle();
-            allowed = Boolean(link);
-          }
-        }
+        allowed = Boolean(cohort && cohort.mentor_id === mentor.id);
       }
     } else {
       const { data: student } = await admin

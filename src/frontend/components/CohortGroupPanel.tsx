@@ -30,6 +30,7 @@ export interface CohortGroupData {
   careerTrack: CareerTrack;
   classBand: string;
   boardScope?: string | null;
+  mentorId?: string | null;
   members: CohortMemberItem[];
   messages: CohortMessageItem[];
 }

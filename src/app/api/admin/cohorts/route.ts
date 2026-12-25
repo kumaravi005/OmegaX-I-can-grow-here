@@ -12,6 +12,88 @@ const updateTrackSchema = z.object({
   boardFocus: z.boolean().optional(),
 });
 
+const assignCohortMentorSchema = z.object({
+  cohortId: z.string().uuid("Valid cohortId is required"),
+  mentorId: z.string().uuid("Valid mentorId is required").nullable(),
+});
+
+/**
+ * Allows Core Admin to assign (or clear) the owning mentor of a cohort group.
+ * Under migration 0006, only the assigned cohort mentor can view and moderate it.
+ */
+export async function POST(request: Request) {
+  try {
+    const supabase = await createClient();
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+
+    if (!user) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
+    const admin = createAdminClient();
+    const { data: userRow } = await admin
+      .from("users")
+      .select("role")
+      .eq("id", user.id)
+      .single();
+
+    if ((userRow?.role ?? user.app_metadata?.role) !== "core_admin") {
+      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    }
+
+    const body = await request.json();
+    const parsed = assignCohortMentorSchema.safeParse(body);
+    if (!parsed.success) {
+      return NextResponse.json(
+        { error: parsed.error.issues[0]?.message ?? "Invalid input" },
+        { status: 400 }
+      );
+    }
+
+    const { data: cohortRow, error } = await admin
+      .from("cohorts")
+      .update({ mentor_id: parsed.data.mentorId })
+      .eq("id", parsed.data.cohortId)
+      .select("id, name, mentor_id")
+      .single();
+
+    if (error || !cohortRow) {
+      return NextResponse.json(
+        { error: error?.message ?? "Cohort not found" },
+        { status: error ? 500 : 404 }
+      );
+    }
+
+    if (parsed.data.mentorId) {
+      const { data: mentorRow } = await admin
+        .from("mentors")
+        .select("user_id")
+        .eq("id", parsed.data.mentorId)
+        .maybeSingle();
+
+      if (mentorRow?.user_id) {
+        await createNotification(admin, {
+          userId: mentorRow.user_id,
+          type: "cohort_assigned",
+          title: `Cohort Assigned: ${cohortRow.name}`,
+          message: "You can now view and moderate this cohort group in My Students → Cohort Groups.",
+        });
+      }
+    }
+
+    return NextResponse.json({
+      updated: true,
+      cohortId: cohortRow.id,
+      mentorId: cohortRow.mentor_id,
+    });
+  } catch (err) {
+    const message = err instanceof Error ? err.message : "Server error";
+    return NextResponse.json({ error: message }, { status: 500 });
+  }
+}
+
 /**
  * Allows Core Admin (or the student's assigned mentor) to switch a student's
  * career track / board focus and automatically move them into the right cohort.
