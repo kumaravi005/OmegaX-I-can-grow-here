@@ -10,8 +10,11 @@ import { SignOutButton } from "@/frontend/components/SignOutButton";
 export interface NavItem {
   id: string;
   label: string;
+  mobileLabel?: string;
+  section?: string;
   icon: LucideIcon;
   badge?: number;
+  badgeTone?: string;
 }
 
 interface DashboardShellProps {
@@ -37,7 +40,6 @@ interface ShellNotification {
 
 export function DashboardShell({
   roleLabel,
-  roleAccent,
   title,
   subtitle,
   navItems,
@@ -162,74 +164,80 @@ export function DashboardShell({
   }, [notifOpen]);
 
   return (
-    <div className="min-h-screen bg-[#060608] text-zinc-100 flex flex-col md:flex-row">
-      {/* Desktop Sidebar */}
-      <aside className="hidden md:flex md:w-64 lg:w-72 shrink-0 flex-col border-r border-white/10 bg-[#09090d] sticky top-0 h-screen">
-        <div className="px-6 py-5 border-b border-white/10">
+    <div className="light-portal min-h-screen bg-[#F8FAFC] text-slate-900 flex flex-col md:flex-row">
+      {/* Desktop Sidebar (fixed so ancestor overflow never breaks it) */}
+      <aside className="hidden md:flex md:fixed md:inset-y-0 md:left-0 md:z-30 md:w-64 lg:w-68 shrink-0 flex-col border-r border-slate-200 bg-white">
+        <div className="px-6 h-[68px] flex items-center bg-[#F8DE22] border-b border-black/10">
           <Link href="/" className="inline-flex flex-col items-center w-fit leading-none">
-            <span className="text-[28px] font-black tracking-tighter text-white leading-[0.95] whitespace-nowrap">
+            <span className="text-[28px] font-black tracking-tighter text-slate-950 leading-[0.95] whitespace-nowrap">
               Omega<span className="text-[#D12052]">X</span>
             </span>
-            <span className="text-[7.5px] font-semibold uppercase tracking-[0.12em] text-zinc-400 mt-[5px] whitespace-nowrap">
+            <span className="text-[7.5px] font-semibold uppercase tracking-[0.12em] text-slate-900/80 mt-[5px] whitespace-nowrap">
               Look Beyond Limits
             </span>
           </Link>
-          <p
-            className="text-[11px] font-bold uppercase tracking-widest mt-2.5"
-            style={{ color: roleAccent }}
-          >
-            {roleLabel}
-          </p>
         </div>
 
-        <nav className="flex-1 p-4 space-y-1.5 overflow-y-auto">
-          {navItems.map((item) => {
+        <nav className="flex-1 p-3 space-y-0.5 overflow-y-auto">
+          {navItems.map((item, idx) => {
             const Icon = item.icon;
             const isActive = activeTab === item.id;
+            const prevSection = idx > 0 ? navItems[idx - 1].section : undefined;
+            const showSection = item.section && item.section !== prevSection;
             return (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => onTabChange(item.id)}
-                className={`w-full flex items-center justify-between gap-3 rounded-xl px-4 py-3 text-sm font-semibold transition cursor-pointer ${
-                  isActive
-                    ? "bg-white/10 text-white border border-white/15"
-                    : "text-zinc-400 hover:bg-white/5 hover:text-zinc-100 border border-transparent"
-                }`}
-              >
-                <span className="flex items-center gap-3">
-                  <Icon
-                    className="h-4 w-4 shrink-0"
-                    style={isActive ? { color: roleAccent } : undefined}
-                  />
-                  {item.label}
-                </span>
-                {item.badge && item.badge > 0 ? (
-                  <span
-                    className="inline-flex min-w-5 h-5 items-center justify-center rounded-full px-1.5 text-[10px] font-black text-zinc-950"
-                    style={{ backgroundColor: roleAccent }}
-                  >
-                    {item.badge}
+              <div key={item.id}>
+                {showSection && (
+                  <p className="px-3 pt-4 pb-1.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-slate-400">
+                    {item.section}
+                  </p>
+                )}
+                <button
+                  type="button"
+                  onClick={() => onTabChange(item.id)}
+                  className={`w-full flex items-center justify-between gap-3 rounded-lg px-3 py-2 text-[13px] transition cursor-pointer ${
+                    isActive
+                      ? "bg-slate-100 text-slate-900 font-semibold"
+                      : "text-slate-600 hover:bg-slate-50 hover:text-slate-900 font-medium"
+                  }`}
+                >
+                  <span className="flex items-center gap-2.5">
+                    <Icon
+                      className={`h-4 w-4 shrink-0 ${
+                        isActive ? "text-indigo-600" : "text-slate-400"
+                      }`}
+                    />
+                    {item.label}
                   </span>
-                ) : null}
-              </button>
+                  {item.badge && item.badge > 0 ? (
+                    <span
+                      className={`inline-flex min-w-5 h-5 items-center justify-center rounded-full px-1.5 text-[10px] font-semibold ${
+                        item.badgeTone === "#D12052"
+                          ? "bg-rose-100 text-rose-700"
+                          : "bg-indigo-100 text-indigo-700"
+                      }`}
+                    >
+                      {item.badge}
+                    </span>
+                  ) : null}
+                </button>
+              </div>
             );
           })}
         </nav>
 
-        <div className="p-4 border-t border-white/10 space-y-3">
+        <div className="p-3.5 border-t border-slate-100 space-y-2.5">
           {previewMode && (
-            <div className="rounded-xl border border-[#F8DE22]/25 bg-[#F8DE22]/10 px-3 py-2 text-[11px] text-[#F8DE22] flex items-start gap-2">
-              <Sparkles className="h-3.5 w-3.5 shrink-0 mt-0.5" />
-              <span>Preview Mode — using sample data until Supabase keys are added.</span>
+            <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] text-amber-800 flex items-start gap-2 leading-snug">
+              <Sparkles className="h-3.5 w-3.5 shrink-0 mt-0.5 text-amber-600" />
+              <span>Preview mode with sample data.</span>
             </div>
           )}
           {previewMode ? (
             <Link
               href="/login"
-              className="w-full inline-flex items-center justify-center gap-2 rounded-xl border border-white/10 bg-white/5 px-4 py-2 text-sm font-semibold text-zinc-200 transition hover:bg-white/10"
+              className="w-full inline-flex items-center justify-center gap-2 rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs font-medium text-slate-700 transition hover:bg-slate-50 hover:text-slate-900"
             >
-              <LogOut className="h-4 w-4" />
+              <LogOut className="h-3.5 w-3.5" />
               Go to Login
             </Link>
           ) : (
@@ -239,28 +247,28 @@ export function DashboardShell({
       </aside>
 
       {/* Main Content */}
-      <div className="flex-1 flex flex-col min-w-0 pb-24 md:pb-0">
-        {/* Top Header */}
-        <header className="sticky top-0 z-30 border-b border-white/10 bg-[#060608]/90 backdrop-blur-md px-4 sm:px-8 py-4">
-          <div className="max-w-6xl mx-auto flex items-center justify-between gap-4">
-            <div className="min-w-0">
-              <div className="flex items-center gap-2 md:hidden mb-0.5">
-                <Link href="/" className="text-lg font-black tracking-tighter text-white">
+      <div className="flex-1 flex flex-col min-w-0 pb-24 md:pb-0 md:pl-64 lg:pl-68">
+        {/* Top Header (pure OmegaX signature yellow brand bar) */}
+        <header className="sticky top-0 z-20 border-b border-black/10 bg-[#F8DE22] px-4 sm:px-8 h-[68px] flex items-center">
+          <div className="w-full max-w-6xl mx-auto flex items-center justify-between gap-4">
+            <div className="min-w-0 flex items-center">
+              {/* Mobile brand lockup */}
+              <Link
+                href="/"
+                className="md:hidden inline-flex flex-col items-center w-fit leading-none"
+              >
+                <span className="text-[26px] font-black tracking-tighter text-slate-950 leading-[0.95] whitespace-nowrap">
                   Omega<span className="text-[#D12052]">X</span>
-                </Link>
-                <span
-                  className="text-[10px] font-bold uppercase tracking-widest px-2 py-0.5 rounded-full bg-white/5 border border-white/10"
-                  style={{ color: roleAccent }}
-                >
-                  {roleLabel}
                 </span>
-              </div>
-              <h1 className="text-xl sm:text-2xl font-black tracking-tight truncate">
-                {title}
-              </h1>
-              <p className="text-xs sm:text-sm text-zinc-400 truncate hidden sm:block">
-                {subtitle}
-              </p>
+                <span className="text-[7px] font-semibold uppercase tracking-[0.12em] text-slate-900/80 mt-[4px] whitespace-nowrap">
+                  Look Beyond Limits
+                </span>
+              </Link>
+
+              {/* Desktop role label */}
+              <span className="hidden md:inline-flex items-center gap-2 text-xs font-bold uppercase tracking-[0.14em] text-slate-950/80">
+                {roleLabel}
+              </span>
             </div>
 
             <div className="flex items-center gap-2 shrink-0 relative">
@@ -269,14 +277,11 @@ export function DashboardShell({
                 aria-label="Notifications"
                 aria-expanded={notifOpen}
                 onClick={() => setNotifOpen((prev) => !prev)}
-                className="relative inline-flex h-10 w-10 items-center justify-center rounded-xl border border-white/10 bg-white/5 text-zinc-300 hover:bg-white/10 transition cursor-pointer"
+                className="relative inline-flex h-9 w-9 items-center justify-center rounded-lg border border-black/15 bg-black/[0.06] text-slate-950 hover:bg-black/10 transition cursor-pointer"
               >
                 <Bell className="h-4 w-4" />
                 {unreadCount > 0 && (
-                  <span
-                    className="absolute top-2 right-2 h-2 w-2 rounded-full"
-                    style={{ backgroundColor: roleAccent }}
-                  />
+                  <span className="absolute top-2 right-2 h-1.5 w-1.5 rounded-full bg-[#D12052]" />
                 )}
               </button>
 
@@ -287,24 +292,24 @@ export function DashboardShell({
                     onClick={() => setNotifOpen(false)}
                     aria-hidden="true"
                   />
-                  <div className="absolute right-0 top-12 z-50 w-72 sm:w-80 rounded-2xl border border-white/10 bg-[#0d0d14]/95 backdrop-blur-xl p-3 shadow-2xl">
-                    <div className="flex items-center justify-between px-2 pb-2 border-b border-white/10">
-                      <span className="text-xs font-bold uppercase tracking-wider text-zinc-300">
+                  <div className="absolute right-0 top-11 z-50 w-72 sm:w-80 rounded-xl border border-slate-200 bg-white p-3 shadow-xl">
+                    <div className="flex items-center justify-between px-2 pb-2 border-b border-slate-100">
+                      <span className="text-xs font-semibold text-slate-900">
                         Notifications
                       </span>
                       {unreadCount > 0 && (
                         <button
                           type="button"
                           onClick={handleMarkAllRead}
-                          className="text-[11px] font-semibold text-[#03AED2] hover:underline cursor-pointer"
+                          className="text-[11px] font-medium text-indigo-600 hover:underline cursor-pointer"
                         >
                           Mark all read
                         </button>
                       )}
                     </div>
-                    <div className="divide-y divide-white/5 max-h-64 overflow-y-auto mt-1">
+                    <div className="divide-y divide-slate-100 max-h-64 overflow-y-auto mt-1">
                       {notifications.length === 0 ? (
-                        <p className="px-2 py-4 text-xs text-zinc-500 text-center">
+                        <p className="px-2 py-4 text-xs text-slate-500 text-center">
                           No notifications yet.
                         </p>
                       ) : (
@@ -314,10 +319,10 @@ export function DashboardShell({
                             className={`px-2 py-2.5 text-xs ${n.read ? "opacity-60" : ""}`}
                           >
                             <div className="flex items-center justify-between gap-2">
-                              <span className="font-bold text-white">{n.title}</span>
-                              <span className="text-[10px] text-zinc-500">{n.time}</span>
+                              <span className="font-semibold text-slate-900">{n.title}</span>
+                              <span className="text-[10px] text-slate-400">{n.time}</span>
                             </div>
-                            <p className="text-zinc-400 mt-0.5">{n.desc}</p>
+                            <p className="text-slate-600 mt-0.5">{n.desc}</p>
                           </div>
                         ))
                       )}
@@ -329,12 +334,12 @@ export function DashboardShell({
                 {previewMode ? (
                   <Link
                     href="/login"
-                    className="rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-xs font-bold text-zinc-200 hover:bg-white/10"
+                    className="rounded-lg bg-slate-950 px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-800 transition"
                   >
                     Login
                   </Link>
                 ) : (
-                  <SignOutButton />
+                  <SignOutButton variant="dark" />
                 )}
               </div>
             </div>
@@ -342,19 +347,35 @@ export function DashboardShell({
         </header>
 
         {previewMode && (
-          <div className="md:hidden mx-4 mt-4 rounded-xl border border-[#F8DE22]/25 bg-[#F8DE22]/10 px-3 py-2 text-xs text-[#F8DE22] flex items-center gap-2">
-            <Sparkles className="h-3.5 w-3.5 shrink-0" />
-            <span>Preview Mode — showing sample data.</span>
+          <div className="md:hidden border-b border-amber-200/70 bg-amber-50/70 px-4 py-1.5 text-[11px] text-amber-800 flex items-center gap-2">
+            <span className="h-1.5 w-1.5 rounded-full bg-amber-500 shrink-0" />
+            <span>Preview mode with sample data</span>
           </div>
         )}
 
-        <main className="flex-1 px-4 sm:px-8 py-6 sm:py-8">
-          <div className="max-w-6xl mx-auto">{children}</div>
+        <main className="flex-1 px-4 sm:px-8 py-4 sm:py-6">
+          <div className="max-w-6xl mx-auto space-y-4 sm:space-y-5">
+            {/* Page greeting placed cleanly below the yellow brand bar */}
+            <div className="flex items-baseline justify-between gap-3">
+              <div className="min-w-0">
+                <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 truncate">
+                  {title}
+                </h1>
+                <p className="text-xs text-slate-500 mt-0.5 truncate">
+                  {subtitle}
+                </p>
+              </div>
+              <span className="md:hidden shrink-0 text-[10px] font-semibold uppercase tracking-[0.1em] text-slate-400">
+                {roleLabel}
+              </span>
+            </div>
+            {children}
+          </div>
         </main>
       </div>
 
       {/* Mobile Bottom Navigation Bar */}
-      <nav className="md:hidden fixed bottom-0 left-0 right-0 z-40 border-t border-white/10 bg-[#09090d]/95 backdrop-blur-lg px-1 pt-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))] flex items-center justify-around">
+      <nav className="md:hidden fixed bottom-0 left-0 right-0 z-40 border-t border-slate-200 bg-white/95 backdrop-blur-lg px-1 pt-1 pb-[max(0.5rem,env(safe-area-inset-bottom))] flex items-center justify-around">
         {navItems.map((item) => {
           const Icon = item.icon;
           const isActive = activeTab === item.id;
@@ -363,23 +384,31 @@ export function DashboardShell({
               key={item.id}
               type="button"
               onClick={() => onTabChange(item.id)}
-              className={`relative flex flex-col items-center justify-center gap-1 rounded-xl min-w-[56px] min-h-[48px] px-2 py-1.5 text-[10px] font-bold transition active:scale-95 cursor-pointer ${
-                isActive ? "text-white bg-white/[0.06]" : "text-zinc-500"
+              className={`relative flex flex-col items-center justify-center gap-1 min-w-[52px] min-h-[48px] px-2 pt-2 pb-1 text-[10px] tracking-wide transition active:scale-95 cursor-pointer ${
+                isActive ? "text-indigo-600 font-semibold" : "text-slate-500 font-medium"
               }`}
             >
-              <Icon
-                className="h-5 w-5"
-                style={isActive ? { color: roleAccent } : undefined}
-              />
-              <span>{item.label}</span>
-              {item.badge && item.badge > 0 ? (
-                <span
-                  className="absolute top-0.5 right-1.5 h-4 min-w-4 rounded-full px-1 text-[9px] font-black text-zinc-950 flex items-center justify-center"
-                  style={{ backgroundColor: roleAccent }}
-                >
-                  {item.badge}
-                </span>
-              ) : null}
+              {isActive && (
+                <span className="absolute top-0 left-1/2 -translate-x-1/2 h-[2px] w-6 rounded-full bg-indigo-600" />
+              )}
+              <span className="relative">
+                <Icon
+                  className="h-[19px] w-[19px]"
+                  strokeWidth={isActive ? 2.2 : 1.7}
+                />
+                {item.badge && item.badge > 0 ? (
+                  <span
+                    className={`absolute -top-1.5 -right-2 h-3.5 min-w-3.5 rounded-full px-1 text-[8px] font-bold flex items-center justify-center leading-none ${
+                      item.badgeTone === "#D12052"
+                        ? "bg-rose-600 text-white"
+                        : "bg-indigo-600 text-white"
+                    }`}
+                  >
+                    {item.badge}
+                  </span>
+                ) : null}
+              </span>
+              <span>{item.mobileLabel ?? item.label}</span>
             </button>
           );
         })}

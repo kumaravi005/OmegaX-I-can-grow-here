@@ -1,3 +1,6 @@
+import type { CareerTrack } from "@/backend/lib/tracks";
+import type { CohortGroupData } from "@/frontend/components/CohortGroupPanel";
+
 export type GrowthLevel =
   | "Explorer"
   | "Learner"
@@ -16,13 +19,46 @@ export interface StudentSummary {
   classLevel: number;
   schoolName: string;
   city: string;
+  board?: string;
+  careerTrack?: CareerTrack;
+  boardFocus?: boolean;
   growthLevel: GrowthLevel;
   consistencyScore: number;
   streakDays: number;
   lastActive: string;
   assignedMentorId: string | null;
+  assignedSubject?: string;
   isActive?: boolean;
 }
+
+export interface AssignedMentorItem {
+  mentorId: string;
+  mentorUserId: string;
+  fullName: string;
+  subject: string;
+  isPrimary: boolean;
+}
+
+export interface StudentMentorLink {
+  studentId: string;
+  mentorId: string;
+  mentorName: string;
+  subject: string;
+  isPrimary: boolean;
+}
+
+export const SUBJECT_PRESETS = [
+  "Maths",
+  "Science",
+  "Physics",
+  "Chemistry",
+  "Biology",
+  "English",
+  "Social Science",
+  "Hindi",
+  "Computer Science",
+  "General Mentorship",
+] as const;
 
 export interface MentorSummary {
   id: string;
@@ -178,11 +214,15 @@ export const MOCK_STUDENTS: StudentSummary[] = [
     classLevel: 10,
     schoolName: "DAV Public School",
     city: "Patna",
+    board: "CBSE",
+    careerTrack: "board_excellence",
+    boardFocus: true,
     growthLevel: "Learner",
     consistencyScore: 185,
     streakDays: 6,
     lastActive: "12 min ago",
     assignedMentorId: "m-1",
+    assignedSubject: "Maths",
   },
   {
     id: "s-2",
@@ -191,11 +231,15 @@ export const MOCK_STUDENTS: StudentSummary[] = [
     classLevel: 11,
     schoolName: "St. Xavier's High School",
     city: "Ranchi",
+    board: "CBSE",
+    careerTrack: "engineering",
+    boardFocus: true,
     growthLevel: "Builder",
     consistencyScore: 290,
     streakDays: 11,
     lastActive: "2 hrs ago",
     assignedMentorId: "m-1",
+    assignedSubject: "Physics",
   },
   {
     id: "s-3",
@@ -204,11 +248,15 @@ export const MOCK_STUDENTS: StudentSummary[] = [
     classLevel: 9,
     schoolName: "Kendriya Vidyalaya",
     city: "Muzaffarpur",
+    board: "BSEB",
+    careerTrack: "medical",
+    boardFocus: false,
     growthLevel: "Explorer",
     consistencyScore: 60,
     streakDays: 2,
     lastActive: "4 days ago",
     assignedMentorId: "m-1",
+    assignedSubject: "Science",
   },
   {
     id: "s-4",
@@ -217,6 +265,9 @@ export const MOCK_STUDENTS: StudentSummary[] = [
     classLevel: 12,
     schoolName: "Delhi Public School",
     city: "Gaya",
+    board: "BSEB",
+    careerTrack: "board_excellence",
+    boardFocus: true,
     growthLevel: "Explorer",
     consistencyScore: 40,
     streakDays: 1,
@@ -230,6 +281,9 @@ export const MOCK_STUDENTS: StudentSummary[] = [
     classLevel: 8,
     schoolName: "Notre Dame Academy",
     city: "Bhagalpur",
+    board: "CBSE",
+    careerTrack: "engineering",
+    boardFocus: false,
     growthLevel: "Explorer",
     consistencyScore: 25,
     streakDays: 3,
@@ -237,6 +291,8 @@ export const MOCK_STUDENTS: StudentSummary[] = [
     assignedMentorId: null,
   },
 ];
+
+const MOCK_BASE_MS = Date.UTC(2026, 11, 25, 13, 0, 0);
 
 export const MOCK_TASKS: TaskItem[] = [
   {
@@ -248,7 +304,7 @@ export const MOCK_TASKS: TaskItem[] = [
     taskType: "template",
     status: "assigned",
     dueLabel: "Due in 2 days",
-    deadlineIso: new Date(Date.now() + 2 * 24 * 60 * 60 * 1000).toISOString(),
+    deadlineIso: new Date(MOCK_BASE_MS + 2 * 24 * 60 * 60 * 1000).toISOString(),
     mentorNote: "Keep it natural — speak like you are introducing yourself to a mentor, not reading an essay.",
     studentId: "s-1",
     studentName: "Riya Kumari",
@@ -262,7 +318,7 @@ export const MOCK_TASKS: TaskItem[] = [
     taskType: "custom",
     status: "submitted",
     dueLabel: "Submitted 6h ago",
-    deadlineIso: new Date(Date.now() + 12 * 60 * 60 * 1000).toISOString(),
+    deadlineIso: new Date(MOCK_BASE_MS + 12 * 60 * 60 * 1000).toISOString(),
     submissionText:
       "I explored Product Design, Cybersecurity, and Data Storytelling. Product Design stood out because it blends psychology and creativity.",
     submissionFileName: "career-notes-ankit.pdf",
@@ -279,7 +335,7 @@ export const MOCK_TASKS: TaskItem[] = [
     taskType: "template",
     status: "submitted",
     dueLabel: "Submitted 2h ago",
-    deadlineIso: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(),
+    deadlineIso: new Date(MOCK_BASE_MS + 24 * 60 * 60 * 1000).toISOString(),
     submissionText:
       "Read about how UPI transformed small businesses in tier-2/3 cities. Biggest takeaway: solving simple everyday friction scales fast.",
     studentId: "s-1",
@@ -295,7 +351,7 @@ export const MOCK_TASKS: TaskItem[] = [
     taskType: "template",
     status: "reviewed",
     dueLabel: "Reviewed 2 days ago",
-    deadlineIso: new Date(Date.now() - 3 * 24 * 60 * 60 * 1000).toISOString(),
+    deadlineIso: new Date(MOCK_BASE_MS - 3 * 24 * 60 * 60 * 1000).toISOString(),
     submissionText:
       "Goal 1: Complete trigonometry practice daily. Goal 2: Build confidence speaking English for 5 minutes every day.",
     mentorFeedback:
@@ -313,7 +369,7 @@ export const MOCK_TASKS: TaskItem[] = [
     taskType: "template",
     status: "reviewed",
     dueLabel: "Reviewed last week",
-    deadlineIso: new Date(Date.now() - 9 * 24 * 60 * 60 * 1000).toISOString(),
+    deadlineIso: new Date(MOCK_BASE_MS - 9 * 24 * 60 * 60 * 1000).toISOString(),
     submissionText:
       "Win: Finished all 5 planned study blocks. Distraction: Scrolling shorts right after school.",
     mentorFeedback:
@@ -332,7 +388,7 @@ export const MOCK_SESSIONS: SessionItem[] = [
     sessionType: "1on1",
     mentorName: "Aarav Sharma",
     scheduledLabel: "Today • 6:30 PM",
-    scheduledIso: new Date(Date.now() + 8 * 60 * 1000).toISOString(),
+    scheduledIso: new Date(MOCK_BASE_MS).toISOString(),
     startsInMinutes: 8,
     meetingLink: "https://meet.jit.si/OmegaX-Mentorship-ses-1",
   },
@@ -343,7 +399,7 @@ export const MOCK_SESSIONS: SessionItem[] = [
     sessionType: "group",
     mentorName: "Neha Verma",
     scheduledLabel: "In 2 days • 5:00 PM",
-    scheduledIso: new Date(Date.now() + 2 * 24 * 60 * 60 * 1000).toISOString(),
+    scheduledIso: new Date(MOCK_BASE_MS + 2 * 24 * 60 * 60 * 1000).toISOString(),
     startsInMinutes: 2880,
     meetingLink: "https://meet.jit.si/OmegaX-Mentorship-ses-2",
   },
@@ -354,9 +410,71 @@ export const MOCK_SESSIONS: SessionItem[] = [
     sessionType: "global",
     mentorName: "All Mentors",
     scheduledLabel: "Next Week • 11:00 AM",
-    scheduledIso: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString(),
+    scheduledIso: new Date(MOCK_BASE_MS + 7 * 24 * 60 * 60 * 1000).toISOString(),
     startsInMinutes: 10080,
     meetingLink: "https://meet.jit.si/OmegaX-Mentorship-ses-3",
+  },
+];
+
+export const MOCK_ASSIGNED_MENTORS: AssignedMentorItem[] = [
+  {
+    mentorId: "m-1",
+    mentorUserId: "mu-1",
+    fullName: "Aarav Sharma",
+    subject: "Maths",
+    isPrimary: true,
+  },
+  {
+    mentorId: "m-2",
+    mentorUserId: "mu-2",
+    fullName: "Neha Verma",
+    subject: "Science",
+    isPrimary: false,
+  },
+  {
+    mentorId: "m-3",
+    mentorUserId: "mu-3",
+    fullName: "Kabir Mehta",
+    subject: "English",
+    isPrimary: false,
+  },
+];
+
+export const MOCK_MENTOR_LINKS: StudentMentorLink[] = [
+  {
+    studentId: "s-1",
+    mentorId: "m-1",
+    mentorName: "Aarav Sharma",
+    subject: "Maths",
+    isPrimary: true,
+  },
+  {
+    studentId: "s-1",
+    mentorId: "m-2",
+    mentorName: "Neha Verma",
+    subject: "Science",
+    isPrimary: false,
+  },
+  {
+    studentId: "s-1",
+    mentorId: "m-3",
+    mentorName: "Kabir Mehta",
+    subject: "English",
+    isPrimary: false,
+  },
+  {
+    studentId: "s-2",
+    mentorId: "m-1",
+    mentorName: "Aarav Sharma",
+    subject: "Physics",
+    isPrimary: true,
+  },
+  {
+    studentId: "s-3",
+    mentorId: "m-1",
+    mentorName: "Aarav Sharma",
+    subject: "Science",
+    isPrimary: true,
   },
 ];
 
@@ -365,22 +483,61 @@ export const MOCK_MESSAGES: ChatMessage[] = [
     id: "msg-1",
     senderRole: "mentor",
     senderName: "Aarav Sharma",
-    partnerId: "s-1",
-    partnerName: "Riya Kumari",
-    content: "Hey Riya! Loved your goal sheet. How is the intro script coming along?",
+    partnerId: "mu-1",
+    partnerName: "Aarav Sharma",
+    content: "Hey Riya! Loved your trigonometry sheet. Ready for tonight's Maths check-in?",
     timeLabel: "10:15 AM",
   },
   {
     id: "msg-2",
     senderRole: "student",
     senderName: "Riya Kumari",
-    partnerId: "s-1",
-    partnerName: "Riya Kumari",
-    content: "Hi bhaiya! Almost done — I'll refine the ending and submit by evening.",
+    partnerId: "mu-1",
+    partnerName: "Aarav Sharma",
+    content: "Hi sir! Almost done — I'll finish Q10 and submit by evening.",
     timeLabel: "10:22 AM",
   },
   {
+    id: "msg-2b",
+    senderRole: "mentor",
+    senderName: "Neha Verma",
+    partnerId: "mu-2",
+    partnerName: "Neha Verma",
+    content: "Hi Riya! Revise chapter 4 diagrams before Friday's Science session.",
+    timeLabel: "Yesterday",
+  },
+  {
     id: "msg-3",
+    senderRole: "mentor",
+    senderName: "Aarav Sharma",
+    partnerId: "s-2",
+    partnerName: "Ankit Yadav",
+    content: "Saw your career notes PDF. I'll review it right before our evening call!",
+    timeLabel: "Yesterday",
+  },
+];
+
+export const MOCK_MENTOR_MESSAGES: ChatMessage[] = [
+  {
+    id: "mmsg-1",
+    senderRole: "mentor",
+    senderName: "Aarav Sharma",
+    partnerId: "s-1",
+    partnerName: "Riya Kumari",
+    content: "Hey Riya! Loved your trigonometry sheet. Ready for tonight's Maths check-in?",
+    timeLabel: "10:15 AM",
+  },
+  {
+    id: "mmsg-2",
+    senderRole: "student",
+    senderName: "Riya Kumari",
+    partnerId: "s-1",
+    partnerName: "Riya Kumari",
+    content: "Hi sir! Almost done — I'll finish Q10 and submit by evening.",
+    timeLabel: "10:22 AM",
+  },
+  {
+    id: "mmsg-3",
     senderRole: "mentor",
     senderName: "Aarav Sharma",
     partnerId: "s-2",
@@ -469,25 +626,122 @@ export const MOCK_RESOURCES: ResourceItem[] = [
   {
     id: "res-1",
     title: "How to Speak Confidently in English (Small-Town Guide)",
-    description: "Practical 10-minute daily speaking routine with zero grammar panic.",
-    url: "https://www.youtube.com/results?search_query=english+speaking+confidence+for+students",
+    description:
+      "Start with a 10-minute daily routine: read 1 paragraph aloud, summarize 3 lines in your own words, and record a 60-second voice note on your phone without stopping for grammar.",
+    url: "",
     kind: "video",
     category: "Communication",
   },
   {
     id: "res-2",
     title: "Class 10–12 Future Career Paths Roadmap",
-    description: "Overview of tech, design, defense, commerce, and emerging AI careers.",
-    url: "https://roadmap.sh",
+    description:
+      "Explore 5 clear pathways after 10th/12th: Engineering & Tech (JEE/Coding/Polytechnic), Medical & Allied Health (NEET/Pharmacy), Govt Jobs (SSC/Railway/BPSC), Commerce (CA/Finance), and Defence (NDA).",
+    url: "",
     kind: "roadmap",
     category: "Career Discovery",
   },
   {
     id: "res-3",
     title: "Build a 30-Minute Daily Deep Focus Habit",
-    description: "Simple framework to stop scrolling and stay consistent after school.",
-    url: "https://jamesclear.com/atomic-habits-summary",
+    description:
+      "Pick one fixed 30-minute block right after school, keep your phone in another room, finish one written goal first, and mark your streak inside OmegaX.",
+    url: "",
     kind: "article",
     category: "Discipline",
+  },
+];
+
+export const MOCK_COHORTS: CohortGroupData[] = [
+  {
+    id: "coh-10-board-cbse",
+    name: "Class 10 • Board Excellence (CBSE)",
+    careerTrack: "board_excellence",
+    classBand: "10",
+    boardScope: "CBSE",
+    members: [
+      {
+        studentId: "s-1",
+        fullName: "Riya Kumari",
+        classLevel: 10,
+        board: "CBSE",
+        streakDays: 6,
+        consistencyScore: 185,
+        boardFocus: true,
+      },
+      {
+        studentId: "s-10",
+        fullName: "Aman Verma",
+        classLevel: 10,
+        board: "CBSE",
+        streakDays: 9,
+        consistencyScore: 220,
+        boardFocus: true,
+      },
+      {
+        studentId: "s-11",
+        fullName: "Khushi Rani",
+        classLevel: 10,
+        board: "CBSE",
+        streakDays: 4,
+        consistencyScore: 140,
+        boardFocus: true,
+      },
+    ],
+    messages: [
+      {
+        id: "cm-1",
+        senderId: "m-1",
+        senderName: "Aarav Sharma",
+        senderRole: "mentor",
+        content: "Welcome Class 10 CBSE Board batch! Share your daily 30-min revision win here every evening.",
+        timeLabel: "9:00 AM",
+      },
+      {
+        id: "cm-2",
+        senderId: "s-10",
+        senderName: "Aman Verma",
+        senderRole: "student",
+        content: "Solved 15 trigonometry PYQs today!",
+        timeLabel: "6:15 PM",
+      },
+    ],
+  },
+  {
+    id: "coh-8-9-eng",
+    name: "Class 8–9 • Engineering",
+    careerTrack: "engineering",
+    classBand: "8-9",
+    boardScope: null,
+    members: [
+      {
+        studentId: "s-5",
+        fullName: "Sneha Bharti",
+        classLevel: 8,
+        board: "CBSE",
+        streakDays: 3,
+        consistencyScore: 25,
+        boardFocus: false,
+      },
+      {
+        studentId: "s-12",
+        fullName: "Rohit Kumar",
+        classLevel: 9,
+        board: "BSEB",
+        streakDays: 7,
+        consistencyScore: 110,
+        boardFocus: false,
+      },
+    ],
+    messages: [
+      {
+        id: "cm-3",
+        senderId: "m-1",
+        senderName: "Aarav Sharma",
+        senderRole: "mentor",
+        content: "Great start team! This week try solving 1 logic puzzle before dinner.",
+        timeLabel: "Yesterday",
+      },
+    ],
   },
 ];

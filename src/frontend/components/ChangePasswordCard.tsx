@@ -69,22 +69,22 @@ export function ChangePasswordCard({
   return (
     <form
       onSubmit={handleSubmit}
-      className="glass-panel rounded-3xl p-6 sm:p-8 border border-white/10 max-w-lg space-y-4"
+      className="rounded-xl bg-white p-6 sm:p-7 border border-slate-200 shadow-xs max-w-lg space-y-4"
     >
-      <div className="flex items-center gap-3 mb-2">
-        <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#F45B26]/15 text-[#F45B26] border border-[#F45B26]/30">
-          <KeyRound className="h-5 w-5" />
+      <div className="flex items-center gap-3 mb-1">
+        <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-slate-100 text-slate-700 border border-slate-200">
+          <KeyRound className="h-4 w-4" />
         </div>
         <div>
-          <h2 className="text-lg font-extrabold text-white">Change Password</h2>
-          <p className="text-xs text-zinc-400">
+          <h2 className="text-base font-semibold text-slate-900">Change Password</h2>
+          <p className="text-xs text-slate-500">
             Update the initial password provided by Core Admin.
           </p>
         </div>
       </div>
 
       <div>
-        <label className="block text-xs font-bold uppercase tracking-wider text-zinc-400 mb-1.5">
+        <label className="block text-xs font-medium text-slate-700 mb-1.5">
           New Password
         </label>
         <input
@@ -95,12 +95,12 @@ export function ChangePasswordCard({
           placeholder="Minimum 6 characters"
           value={newPassword}
           onChange={(e) => setNewPassword(e.target.value)}
-          className="w-full rounded-xl bg-zinc-950/90 border border-white/10 px-4 py-3 sm:py-2.5 text-base sm:text-sm text-white placeholder:text-zinc-600 focus:outline-none focus:border-[#F45B26]"
+          className="w-full rounded-lg bg-white border border-slate-200 px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/15"
         />
       </div>
 
       <div>
-        <label className="block text-xs font-bold uppercase tracking-wider text-zinc-400 mb-1.5">
+        <label className="block text-xs font-medium text-slate-700 mb-1.5">
           Confirm New Password
         </label>
         <input
@@ -111,20 +111,20 @@ export function ChangePasswordCard({
           placeholder="Re-enter new password"
           value={confirmPassword}
           onChange={(e) => setConfirmPassword(e.target.value)}
-          className="w-full rounded-xl bg-zinc-950/90 border border-white/10 px-4 py-3 sm:py-2.5 text-base sm:text-sm text-white placeholder:text-zinc-600 focus:outline-none focus:border-[#F45B26]"
+          className="w-full rounded-lg bg-white border border-slate-200 px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/15"
         />
       </div>
 
       {error && (
         <p
           role="alert"
-          className="rounded-xl border border-[#D12052]/40 bg-[#D12052]/10 px-4 py-2.5 text-xs text-rose-200"
+          className="rounded-lg border border-rose-200 bg-rose-50 px-3.5 py-2 text-xs text-rose-700"
         >
           {error}
         </p>
       )}
       {success && (
-        <p className="rounded-xl border border-emerald-500/40 bg-emerald-500/10 px-4 py-2.5 text-xs text-emerald-200">
+        <p className="rounded-lg border border-emerald-200 bg-emerald-50 px-3.5 py-2 text-xs text-emerald-700">
           {success}
         </p>
       )}
@@ -132,7 +132,7 @@ export function ChangePasswordCard({
       <button
         type="submit"
         disabled={loading}
-        className="w-full sm:w-auto rounded-xl bg-[linear-gradient(135deg,#F45B26_0%,#D12052_100%)] px-6 py-3 text-sm font-extrabold text-white transition hover:brightness-110 disabled:opacity-60 cursor-pointer"
+        className="w-full sm:w-auto rounded-lg bg-slate-900 px-5 py-2.5 text-xs font-semibold text-white transition hover:bg-slate-800 disabled:opacity-60 cursor-pointer"
       >
         {loading ? "Updating..." : "Update Password"}
       </button>

@@ -2,6 +2,7 @@
 
 import { useState, type FormEvent } from "react";
 import { UserPlus } from "lucide-react";
+import { CAREER_TRACKS, type CareerTrack } from "@/backend/lib/tracks";
 
 type RoleOption = "student" | "mentor" | "core_admin";
 
@@ -18,6 +19,8 @@ export interface CreateUserPrefill {
   mobile?: string;
   classLevel?: string;
   board?: string;
+  careerTrack?: CareerTrack;
+  boardFocus?: boolean;
   fatherName?: string;
   address?: string;
 }
@@ -35,6 +38,12 @@ export function AdminCreateUserForm({
   const [password, setPassword] = useState("");
   const [classLevel, setClassLevel] = useState(prefill?.classLevel ?? "10");
   const [board, setBoard] = useState(prefill?.board ?? "CBSE");
+  const [careerTrack, setCareerTrack] = useState<CareerTrack>(
+    prefill?.careerTrack ?? "explorer"
+  );
+  const [boardFocus, setBoardFocus] = useState(
+    Boolean(prefill?.boardFocus || prefill?.careerTrack === "board_excellence")
+  );
   const [fatherName, setFatherName] = useState(prefill?.fatherName ?? "");
   const [address, setAddress] = useState(prefill?.address ?? "");
   const [schoolName, setSchoolName] = useState("");
@@ -61,6 +70,13 @@ export function AdminCreateUserForm({
           password,
           classLevel: role === "student" ? Number(classLevel) : undefined,
           board: role === "student" ? board : undefined,
+          careerTrack: role === "student" ? careerTrack : undefined,
+          boardFocus:
+            role === "student"
+              ? careerTrack === "board_excellence"
+                ? true
+                : boardFocus
+              : undefined,
           fatherName: role === "student" ? fatherName : undefined,
           address: role === "student" ? address : undefined,
           schoolName: role === "student" ? schoolName : undefined,
@@ -99,17 +115,17 @@ export function AdminCreateUserForm({
   return (
     <form
       onSubmit={handleSubmit}
-      className="glass-panel rounded-3xl p-6 sm:p-8 border border-white/10 space-y-5"
+      className="rounded-xl bg-white p-6 sm:p-7 border border-slate-200 shadow-xs space-y-5"
     >
       <div className="flex items-center gap-3">
-        <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#F45B26]/15 text-[#F45B26] border border-[#F45B26]/30">
-          <UserPlus className="h-5 w-5" />
+        <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-slate-100 text-slate-700 border border-slate-200">
+          <UserPlus className="h-4 w-4" />
         </div>
         <div>
-          <h2 className="text-lg font-extrabold text-white">
+          <h2 className="text-base font-semibold text-slate-900">
             Create User Account
           </h2>
-          <p className="text-xs text-zinc-400">
+          <p className="text-xs text-slate-500">
             Accounts use Mobile Number + Password (no SMS/OTP cost).
           </p>
         </div>
@@ -117,13 +133,13 @@ export function AdminCreateUserForm({
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <div>
-          <label className="block text-xs font-bold uppercase tracking-wider text-zinc-400 mb-1.5">
+          <label className="block text-xs font-medium text-slate-700 mb-1.5">
             Role
           </label>
           <select
             value={role}
             onChange={(e) => setRole(e.target.value as RoleOption)}
-            className="w-full rounded-xl bg-zinc-950/90 border border-white/10 px-3.5 py-3 sm:py-2.5 text-base sm:text-sm text-white focus:outline-none focus:border-[#F45B26]"
+            className="w-full rounded-lg bg-white border border-slate-200 px-3.5 py-2.5 text-sm text-slate-900 focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/15"
           >
             <option value="student">Student</option>
             <option value="mentor">Mentor</option>
@@ -132,7 +148,7 @@ export function AdminCreateUserForm({
         </div>
 
         <div>
-          <label className="block text-xs font-bold uppercase tracking-wider text-zinc-400 mb-1.5">
+          <label className="block text-xs font-medium text-slate-700 mb-1.5">
             Full Name
           </label>
           <input
@@ -141,12 +157,12 @@ export function AdminCreateUserForm({
             placeholder="e.g. Rahul Kumar"
             value={fullName}
             onChange={(e) => setFullName(e.target.value)}
-            className="w-full rounded-xl bg-zinc-950/90 border border-white/10 px-3.5 py-3 sm:py-2.5 text-base sm:text-sm text-white placeholder:text-zinc-600 focus:outline-none focus:border-[#F45B26]"
+            className="w-full rounded-lg bg-white border border-slate-200 px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/15"
           />
         </div>
 
         <div>
-          <label className="block text-xs font-bold uppercase tracking-wider text-zinc-400 mb-1.5">
+          <label className="block text-xs font-medium text-slate-700 mb-1.5">
             Mobile Number (10 digits)
           </label>
           <input
@@ -157,12 +173,12 @@ export function AdminCreateUserForm({
             maxLength={13}
             value={mobile}
             onChange={(e) => setMobile(e.target.value)}
-            className="w-full rounded-xl bg-zinc-950/90 border border-white/10 px-3.5 py-3 sm:py-2.5 text-base sm:text-sm text-white placeholder:text-zinc-600 focus:outline-none focus:border-[#F45B26]"
+            className="w-full rounded-lg bg-white border border-slate-200 px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/15"
           />
         </div>
 
         <div>
-          <label className="block text-xs font-bold uppercase tracking-wider text-zinc-400 mb-1.5">
+          <label className="block text-xs font-medium text-slate-700 mb-1.5">
             Password (Admin-set)
           </label>
           <input
@@ -172,20 +188,20 @@ export function AdminCreateUserForm({
             placeholder="Min 6 characters"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
-            className="w-full rounded-xl bg-zinc-950/90 border border-white/10 px-3.5 py-3 sm:py-2.5 text-base sm:text-sm text-white placeholder:text-zinc-600 focus:outline-none focus:border-[#F45B26]"
+            className="w-full rounded-lg bg-white border border-slate-200 px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/15"
           />
         </div>
 
         {role === "student" && (
           <>
             <div>
-              <label className="block text-xs font-bold uppercase tracking-wider text-zinc-400 mb-1.5">
+              <label className="block text-xs font-medium text-slate-700 mb-1.5">
                 Class
               </label>
               <select
                 value={classLevel}
                 onChange={(e) => setClassLevel(e.target.value)}
-                className="w-full rounded-xl bg-zinc-950/90 border border-white/10 px-3.5 py-3 sm:py-2.5 text-base sm:text-sm text-white focus:outline-none focus:border-[#F45B26]"
+                className="w-full rounded-lg bg-white border border-slate-200 px-3.5 py-2.5 text-sm text-slate-900 focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/15"
               >
                 {[8, 9, 10, 11, 12].map((cls) => (
                   <option key={cls} value={cls}>
@@ -196,7 +212,7 @@ export function AdminCreateUserForm({
             </div>
 
             <div>
-              <label className="block text-xs font-bold uppercase tracking-wider text-zinc-400 mb-1.5">
+              <label className="block text-xs font-medium text-slate-700 mb-1.5">
                 City
               </label>
               <input
@@ -204,12 +220,64 @@ export function AdminCreateUserForm({
                 placeholder="e.g. Patna"
                 value={city}
                 onChange={(e) => setCity(e.target.value)}
-                className="w-full rounded-xl bg-zinc-950/90 border border-white/10 px-3.5 py-3 sm:py-2.5 text-base sm:text-sm text-white placeholder:text-zinc-600 focus:outline-none focus:border-[#F45B26]"
+                className="w-full rounded-lg bg-white border border-slate-200 px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/15"
               />
             </div>
 
+            <div>
+              <label className="block text-xs font-medium text-slate-700 mb-1.5">
+                Career / Exam Goal
+              </label>
+              <select
+                value={careerTrack}
+                onChange={(e) => {
+                  const next = e.target.value as CareerTrack;
+                  setCareerTrack(next);
+                  if (next === "board_excellence") setBoardFocus(true);
+                }}
+                className="w-full rounded-lg bg-white border border-slate-200 px-3.5 py-2.5 text-sm text-slate-900 focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/15"
+              >
+                {CAREER_TRACKS.map((track) => (
+                  <option key={track.id} value={track.id}>
+                    {track.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label className="block text-xs font-medium text-slate-700 mb-1.5">
+                Board
+              </label>
+              <select
+                value={board}
+                onChange={(e) => setBoard(e.target.value)}
+                className="w-full rounded-lg bg-white border border-slate-200 px-3.5 py-2.5 text-sm text-slate-900 focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/15"
+              >
+                <option value="CBSE">CBSE</option>
+                <option value="BSEB">BSEB</option>
+                <option value="ICSE">ICSE</option>
+                <option value="Other State Board">Other State Board</option>
+              </select>
+            </div>
+
+            {careerTrack !== "board_excellence" &&
+              (classLevel === "10" || classLevel === "12") && (
+                <div className="sm:col-span-2">
+                  <label className="inline-flex items-center gap-2 text-xs font-medium text-slate-700 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={boardFocus}
+                      onChange={(e) => setBoardFocus(e.target.checked)}
+                      className="accent-indigo-600"
+                    />
+                    Also focusing on 90%+ in Class {classLevel} Board Exams
+                  </label>
+                </div>
+              )}
+
             <div className="sm:col-span-2">
-              <label className="block text-xs font-bold uppercase tracking-wider text-zinc-400 mb-1.5">
+              <label className="block text-xs font-medium text-slate-700 mb-1.5">
                 School Name
               </label>
               <input
@@ -217,7 +285,7 @@ export function AdminCreateUserForm({
                 placeholder="e.g. DAV Public School"
                 value={schoolName}
                 onChange={(e) => setSchoolName(e.target.value)}
-                className="w-full rounded-xl bg-zinc-950/90 border border-white/10 px-3.5 py-3 sm:py-2.5 text-base sm:text-sm text-white placeholder:text-zinc-600 focus:outline-none focus:border-[#F45B26]"
+                className="w-full rounded-lg bg-white border border-slate-200 px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/15"
               />
             </div>
           </>
@@ -225,7 +293,7 @@ export function AdminCreateUserForm({
 
         {role === "mentor" && (
           <div className="sm:col-span-2">
-            <label className="block text-xs font-bold uppercase tracking-wider text-zinc-400 mb-1.5">
+            <label className="block text-xs font-medium text-slate-700 mb-1.5">
               Expertise (comma-separated)
             </label>
             <input
@@ -233,7 +301,7 @@ export function AdminCreateUserForm({
               placeholder="e.g. Software Engineering, Career Guidance"
               value={expertise}
               onChange={(e) => setExpertise(e.target.value)}
-              className="w-full rounded-xl bg-zinc-950/90 border border-white/10 px-3.5 py-3 sm:py-2.5 text-base sm:text-sm text-white placeholder:text-zinc-600 focus:outline-none focus:border-[#F45B26]"
+              className="w-full rounded-lg bg-white border border-slate-200 px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/15"
             />
           </div>
         )}
@@ -242,14 +310,14 @@ export function AdminCreateUserForm({
       {error && (
         <div
           role="alert"
-          className="rounded-xl border border-[#D12052]/40 bg-[#D12052]/10 px-4 py-3 text-sm text-rose-200"
+          className="rounded-lg border border-rose-200 bg-rose-50 px-4 py-2.5 text-xs text-rose-700"
         >
           {error}
         </div>
       )}
 
       {success && (
-        <div className="rounded-xl border border-emerald-500/40 bg-emerald-500/10 px-4 py-3 text-sm text-emerald-200">
+        <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-xs text-emerald-700">
           {success}
         </div>
       )}
@@ -257,7 +325,7 @@ export function AdminCreateUserForm({
       <button
         type="submit"
         disabled={loading}
-        className="w-full sm:w-auto rounded-xl bg-[linear-gradient(135deg,#F45B26_0%,#D12052_100%)] px-6 py-3 text-sm font-extrabold text-white transition hover:brightness-110 disabled:opacity-60 cursor-pointer"
+        className="w-full sm:w-auto rounded-lg bg-slate-900 px-5 py-2.5 text-xs font-semibold text-white transition hover:bg-slate-800 disabled:opacity-60 cursor-pointer"
       >
         {loading ? "Creating Account..." : "Create Account"}
       </button>

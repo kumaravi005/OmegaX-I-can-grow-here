@@ -1,7 +1,10 @@
 import { redirect } from "next/navigation";
 import { createClient } from "@/backend/supabase/server";
+import { createAdminClient } from "@/backend/supabase/admin";
 import { isPreviewModeAllowed, isSupabaseConfigured } from "@/backend/supabase/env";
 import { getMinutesUntil, getSlaHoursRemaining } from "@/backend/lib/time";
+import type { CareerTrack } from "@/backend/lib/tracks";
+import type { CohortGroupData } from "@/frontend/components/CohortGroupPanel";
 import { MentorDashboardClient } from "@/frontend/components/MentorDashboardClient";
 import type {
   ChatMessage,
@@ -55,7 +58,7 @@ export default async function MentorDashboardPage() {
     supabase
       .from("mentor_assignments")
       .select(
-        "student_profiles(id, user_id, full_name, class_level, school_name, city, growth_level, consistency_score, streak_days, last_active_at, created_at)"
+        "subject, student_profiles(id, user_id, full_name, class_level, board, career_track, board_focus, school_name, city, growth_level, consistency_score, streak_days, last_active_at, created_at)"
       )
       .eq("mentor_id", mentor.id),
     supabase
@@ -85,6 +88,9 @@ export default async function MentorDashboardPage() {
         fullName: sp.full_name,
         mobile: "",
         classLevel: sp.class_level,
+        board: sp.board,
+        careerTrack: (sp.career_track ?? "explorer") as CareerTrack,
+        boardFocus: Boolean(sp.board_focus),
         schoolName: sp.school_name,
         city: sp.city,
         growthLevel: sp.growth_level,
@@ -92,6 +98,7 @@ export default async function MentorDashboardPage() {
         streakDays: sp.streak_days ?? 0,
         lastActive: new Date(sp.last_active_at ?? sp.created_at).toLocaleDateString(),
         assignedMentorId: mentor.id,
+        assignedSubject: a.subject ?? "General Mentorship",
       };
       studentNameById.set(sp.id, sp.full_name);
       studentByUserId.set(sp.user_id, summary);
@@ -116,6 +123,7 @@ export default async function MentorDashboardPage() {
         .select(
           "id, student_id, status, deadline, assigned_at, extension_status, extension_reason, tasks(title, description, category, task_type), submissions(content, attachment_url, mentor_feedback, submitted_at, reviewed_at)"
         )
+        .eq("assigned_by", mentor.id)
         .in("student_id", studentIds)
         .order("assigned_at", { ascending: false }),
       supabase
@@ -249,6 +257,76 @@ export default async function MentorDashboardPage() {
     category: r.category,
   }));
 
+  const mentorCohorts: CohortGroupData[] = [];
+  if (process.env.SUPABASE_SERVICE_ROLE_KEY) {
+    const admin = createAdminClient();
+    const { data: cohortsRows } = await admin
+      .from("cohorts")
+      .select("id, name, career_track, class_band, board_scope")
+      .eq("mentor_id", mentor.id);
+
+    const cohortIds = (cohortsRows ?? []).map((c) => c.id);
+    if (cohortIds.length > 0) {
+      const [{ data: allMemberRows }, { data: msgRows }] =
+        await Promise.all([
+          admin
+            .from("cohort_members")
+            .select("cohort_id, student_profiles(id, full_name, class_level, board, streak_days, consistency_score, board_focus)")
+            .in("cohort_id", cohortIds),
+          admin
+            .from("cohort_messages")
+            .select("id, cohort_id, sender_id, sender_name, sender_role, content, sent_at")
+            .in("cohort_id", cohortIds)
+            .order("sent_at", { ascending: true }),
+        ]);
+
+      for (const c of cohortsRows ?? []) {
+        const members = (allMemberRows ?? [])
+          .filter((m) => m.cohort_id === c.id)
+          .map((m) => {
+            const sp = Array.isArray(m.student_profiles)
+              ? m.student_profiles[0]
+              : m.student_profiles;
+            if (!sp) return null;
+            return {
+              studentId: sp.id,
+              fullName: sp.full_name,
+              classLevel: sp.class_level,
+              board: sp.board,
+              streakDays: sp.streak_days ?? 0,
+              consistencyScore: sp.consistency_score ?? 0,
+              boardFocus: Boolean(sp.board_focus),
+            };
+          })
+          .filter((item): item is NonNullable<typeof item> => item !== null);
+
+        const messages = (msgRows ?? [])
+          .filter((msg) => msg.cohort_id === c.id)
+          .map((msg) => ({
+            id: msg.id,
+            senderId: msg.sender_id,
+            senderName: msg.sender_name,
+            senderRole: msg.sender_role,
+            content: msg.content,
+            timeLabel: new Date(msg.sent_at).toLocaleTimeString([], {
+              hour: "2-digit",
+              minute: "2-digit",
+            }),
+          }));
+
+        mentorCohorts.push({
+          id: c.id,
+          name: c.name,
+          careerTrack: c.career_track as CareerTrack,
+          classBand: c.class_band,
+          boardScope: c.board_scope,
+          members,
+          messages,
+        });
+      }
+    }
+  }
+
   return (
     <MentorDashboardClient
       currentUserId={user.id}
@@ -263,6 +341,7 @@ export default async function MentorDashboardPage() {
       initialResources={liveResources}
       initialAttendanceMap={initialAttendanceMap}
       initialUnreadByStudent={unreadByStudent}
+      initialCohorts={mentorCohorts}
     />
   );
 }

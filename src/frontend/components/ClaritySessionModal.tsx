@@ -3,6 +3,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { CheckCircle2, MessageCircle, X } from "lucide-react";
 import { isValidIndianMobile, normalizeMobile } from "@/backend/lib/auth";
+import { CAREER_TRACKS, getTrackMeta, type CareerTrack } from "@/backend/lib/tracks";
 
 interface ClaritySessionModalProps {
   open: boolean;
@@ -23,6 +24,8 @@ export function ClaritySessionModal({
   const [name, setName] = useState("");
   const [classLevel, setClassLevel] = useState("10");
   const [board, setBoard] = useState<string>("CBSE");
+  const [careerTrack, setCareerTrack] = useState<CareerTrack>("explorer");
+  const [boardFocus, setBoardFocus] = useState(false);
   const [mobile, setMobile] = useState("");
   const [fatherName, setFatherName] = useState("");
   const [address, setAddress] = useState("");
@@ -84,6 +87,8 @@ export function ClaritySessionModal({
           fullName: name.trim(),
           classLevel: Number(classLevel),
           board,
+          careerTrack,
+          boardFocus: careerTrack === "board_excellence" ? true : boardFocus,
           mobile,
           fatherName: fatherName.trim(),
           address: address.trim(),
@@ -112,6 +117,7 @@ export function ClaritySessionModal({
       `Name: ${name.trim()}\n` +
       `Class: ${classLevel}\n` +
       `Board: ${board}\n` +
+      `Goal Track: ${getTrackMeta(careerTrack).label}${boardFocus || careerTrack === "board_excellence" ? " (+ Board Focus)" : ""}\n` +
       `Mobile: +91 ${normalizedPhone}\n` +
       `Father's Name: ${fatherName.trim()}\n` +
       `Address: ${address.trim()}`
@@ -248,6 +254,43 @@ export function ClaritySessionModal({
                   ))}
                 </select>
               </div>
+            </div>
+
+            <div>
+              <label
+                htmlFor="clarity-track"
+                className="block text-xs font-bold uppercase tracking-wider text-zinc-400 mb-1.5"
+              >
+                Career / Exam Goal
+              </label>
+              <select
+                id="clarity-track"
+                value={careerTrack}
+                onChange={(e) => {
+                  const next = e.target.value as CareerTrack;
+                  setCareerTrack(next);
+                  if (next === "board_excellence") setBoardFocus(true);
+                }}
+                className="w-full rounded-xl bg-zinc-950/90 border border-white/10 px-3.5 py-3 sm:py-2.5 text-base sm:text-sm text-white focus:outline-none focus:border-[#F45B26] transition"
+              >
+                {CAREER_TRACKS.map((track) => (
+                  <option key={track.id} value={track.id}>
+                    {track.label}
+                  </option>
+                ))}
+              </select>
+              {careerTrack !== "board_excellence" &&
+                (classLevel === "10" || classLevel === "12") && (
+                  <label className="mt-2 inline-flex items-center gap-2 text-xs text-zinc-300 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={boardFocus}
+                      onChange={(e) => setBoardFocus(e.target.checked)}
+                      className="accent-[#F8DE22]"
+                    />
+                    Also focusing on 90%+ in Class {classLevel} Boards
+                  </label>
+                )}
             </div>
 
             <div>

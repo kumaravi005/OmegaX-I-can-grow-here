@@ -2,13 +2,19 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/backend/supabase/server";
 import { isPreviewModeAllowed, isSupabaseConfigured } from "@/backend/supabase/env";
 import { countSlaAlerts } from "@/backend/lib/time";
+import type { CareerTrack } from "@/backend/lib/tracks";
+import type { CohortGroupData } from "@/frontend/components/CohortGroupPanel";
 import {
   AdminDashboardClient,
   type AdminLeadItem,
   type AdminAuditMessage,
   type AdminSubscriptionItem,
 } from "@/frontend/components/AdminDashboardClient";
-import type { MentorSummary, StudentSummary } from "@/frontend/lib/mock-data";
+import type {
+  MentorSummary,
+  StudentMentorLink,
+  StudentSummary,
+} from "@/frontend/lib/mock-data";
 
 export default async function AdminDashboardPage() {
   if (!isSupabaseConfigured()) {
@@ -34,20 +40,22 @@ export default async function AdminDashboardPage() {
     { data: messageRows },
     { data: pendingSubRows },
     { data: subscriptionRows },
+    { data: cohortRows },
+    { data: cohortMemberRows },
   ] = await Promise.all([
     supabase.from("users").select("id, phone, role, is_active"),
     supabase
       .from("student_profiles")
-      .select("id, user_id, full_name, class_level, school_name, city, growth_level, consistency_score, streak_days, last_active_at, created_at"),
+      .select("id, user_id, full_name, class_level, board, career_track, board_focus, school_name, city, growth_level, consistency_score, streak_days, last_active_at, created_at"),
     supabase
       .from("mentors")
       .select("id, user_id, full_name, bio, expertise"),
     supabase
       .from("mentor_assignments")
-      .select("student_id, mentor_id, is_primary"),
+      .select("student_id, mentor_id, subject, is_primary"),
     supabase
       .from("clarity_requests")
-      .select("id, full_name, class_level, board, mobile, father_name, address, selected_plan, status, created_at")
+      .select("id, full_name, class_level, board, career_track, board_focus, mobile, father_name, address, selected_plan, status, created_at")
       .order("created_at", { ascending: false })
       .limit(100),
     supabase
@@ -57,13 +65,20 @@ export default async function AdminDashboardPage() {
       .limit(50),
     supabase
       .from("submissions")
-      .select("id, submitted_at")
+      .select("id, student_id, submitted_at")
       .is("reviewed_at", null),
     supabase
       .from("subscriptions")
       .select("id, student_id, plan_name, amount_inr, start_date, end_date, status, upi_ref")
       .order("end_date", { ascending: false })
       .limit(100),
+    supabase
+      .from("cohorts")
+      .select("id, name, career_track, class_band, board_scope")
+      .order("name", { ascending: true }),
+    supabase
+      .from("cohort_members")
+      .select("cohort_id, student_id"),
   ]);
 
   const phoneByUserId = new Map<string, string>();
@@ -84,6 +99,19 @@ export default async function AdminDashboardPage() {
     mentorStudentCounts.set(a.mentor_id, (mentorStudentCounts.get(a.mentor_id) ?? 0) + 1);
   }
 
+  const mentorNameById = new Map<string, string>();
+  for (const m of mentorRows ?? []) {
+    mentorNameById.set(m.id, m.full_name);
+  }
+
+  const initialMentorLinks: StudentMentorLink[] = (assignmentRows ?? []).map((a) => ({
+    studentId: a.student_id,
+    mentorId: a.mentor_id,
+    mentorName: mentorNameById.get(a.mentor_id) ?? "Mentor",
+    subject: a.subject ?? "General Mentorship",
+    isPrimary: Boolean(a.is_primary),
+  }));
+
   const nameByUserId = new Map<string, string>();
   const liveStudents: StudentSummary[] = (studentRows ?? []).map((s) => {
     nameByUserId.set(s.user_id, s.full_name);
@@ -93,6 +121,9 @@ export default async function AdminDashboardPage() {
       fullName: s.full_name,
       mobile: phoneByUserId.get(s.user_id) ?? "",
       classLevel: s.class_level,
+      board: s.board,
+      careerTrack: (s.career_track ?? "explorer") as CareerTrack,
+      boardFocus: Boolean(s.board_focus),
       schoolName: s.school_name,
       city: s.city,
       growthLevel: s.growth_level,
@@ -123,6 +154,8 @@ export default async function AdminDashboardPage() {
     fullName: l.full_name,
     classLevel: l.class_level,
     board: l.board,
+    careerTrack: (l.career_track ?? "explorer") as CareerTrack,
+    boardFocus: Boolean(l.board_focus),
     mobile: l.mobile,
     fatherName: l.father_name,
     address: l.address,
@@ -146,6 +179,12 @@ export default async function AdminDashboardPage() {
   for (const s of liveStudents) {
     studentNameById.set(s.id, s.fullName);
   }
+  const overdueNames = (pendingSubRows ?? [])
+    .filter((sub) => countSlaAlerts([sub], 6) > 0)
+    .map((sub) => studentNameById.get(sub.student_id) ?? "Student")
+    .slice(0, 2);
+  const slaSummaryText =
+    overdueNames.length > 0 ? overdueNames.join(", ") : undefined;
   const liveSubscriptions: AdminSubscriptionItem[] = (subscriptionRows ?? []).map((sub) => ({
     id: sub.id,
     studentId: sub.student_id,
@@ -158,6 +197,32 @@ export default async function AdminDashboardPage() {
     upiRef: sub.upi_ref,
   }));
 
+  const studentById = new Map(liveStudents.map((s) => [s.id, s]));
+  const liveCohorts: CohortGroupData[] = (cohortRows ?? []).map((c) => {
+    const members = (cohortMemberRows ?? [])
+      .filter((m) => m.cohort_id === c.id)
+      .map((m) => studentById.get(m.student_id))
+      .filter((s): s is StudentSummary => Boolean(s))
+      .map((s) => ({
+        studentId: s.id,
+        fullName: s.fullName,
+        classLevel: s.classLevel,
+        board: s.board,
+        streakDays: s.streakDays,
+        consistencyScore: s.consistencyScore,
+        boardFocus: s.boardFocus,
+      }));
+    return {
+      id: c.id,
+      name: c.name,
+      careerTrack: c.career_track as CareerTrack,
+      classBand: c.class_band,
+      boardScope: c.board_scope,
+      members,
+      messages: [],
+    };
+  });
+
   return (
     <AdminDashboardClient
       currentUserId={user.id}
@@ -166,7 +231,10 @@ export default async function AdminDashboardPage() {
       initialLeads={liveLeads}
       initialAuditMessages={liveMessages}
       initialSubscriptions={liveSubscriptions}
+      initialCohorts={liveCohorts}
+      initialMentorLinks={initialMentorLinks}
       slaAlertsCount={slaAlertsCount}
+      slaSummaryText={slaSummaryText}
     />
   );
 }

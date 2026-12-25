@@ -1,10 +1,14 @@
 import { redirect } from "next/navigation";
 import { createClient } from "@/backend/supabase/server";
+import { createAdminClient } from "@/backend/supabase/admin";
 import { isPreviewModeAllowed, isSupabaseConfigured } from "@/backend/supabase/env";
 import { getHoursUntil, getMinutesUntil } from "@/backend/lib/time";
+import type { CareerTrack } from "@/backend/lib/tracks";
+import type { CohortGroupData } from "@/frontend/components/CohortGroupPanel";
 import { StudentDashboardClient } from "@/frontend/components/StudentDashboardClient";
 import type {
   AchievementItem,
+  AssignedMentorItem,
   ChatMessage,
   ResourceItem,
   SessionItem,
@@ -28,7 +32,7 @@ export default async function StudentDashboardPage() {
 
   const { data: profile } = await supabase
     .from("student_profiles")
-    .select("id, full_name, class_level, city, growth_level, consistency_score, streak_days")
+    .select("id, full_name, class_level, city, board, career_track, board_focus, growth_level, consistency_score, streak_days")
     .eq("user_id", user.id)
     .maybeSingle();
 
@@ -57,10 +61,9 @@ export default async function StudentDashboardPage() {
   ] = await Promise.all([
     supabase
       .from("mentor_assignments")
-      .select("mentor_id, mentors(id, user_id, full_name)")
+      .select("mentor_id, subject, is_primary, mentors(id, user_id, full_name)")
       .eq("student_id", profile.id)
-      .eq("is_primary", true)
-      .limit(1),
+      .order("is_primary", { ascending: false }),
     supabase
       .from("student_tasks")
       .select(
@@ -93,12 +96,30 @@ export default async function StudentDashboardPage() {
       .limit(50),
   ]);
 
-  const primaryAssignment = assignmentRows?.[0];
-  const mentorRecord = primaryAssignment?.mentors as
-    | { id: string; user_id: string; full_name: string }
-    | { id: string; user_id: string; full_name: string }[]
-    | null;
-  const mentorInfo = Array.isArray(mentorRecord) ? mentorRecord[0] : mentorRecord;
+  const assignedMentors: AssignedMentorItem[] = (assignmentRows ?? [])
+    .map((row) => {
+      const mRec = row.mentors as
+        | { id: string; user_id: string; full_name: string }
+        | { id: string; user_id: string; full_name: string }[]
+        | null;
+      const m = Array.isArray(mRec) ? mRec[0] : mRec;
+      if (!m) return null;
+      return {
+        mentorId: m.id,
+        mentorUserId: m.user_id,
+        fullName: m.full_name,
+        subject: row.subject ?? "General Mentorship",
+        isPrimary: Boolean(row.is_primary),
+      };
+    })
+    .filter((item): item is AssignedMentorItem => item !== null);
+
+  const primaryMentor =
+    assignedMentors.find((m) => m.isPrimary) ?? assignedMentors[0] ?? null;
+  const mentorByUserId = new Map<string, AssignedMentorItem>();
+  for (const m of assignedMentors) {
+    mentorByUserId.set(m.mentorUserId, m);
+  }
 
   const liveTasks: TaskItem[] = (studentTaskRows ?? []).map((row) => {
     const taskObj = Array.isArray(row.tasks) ? row.tasks[0] : row.tasks;
@@ -157,24 +178,32 @@ export default async function StudentDashboardPage() {
       };
     });
 
-  const liveMessages: ChatMessage[] = (messageRows ?? []).map((m) => ({
-    id: m.id,
-    senderRole: m.sender_id === user.id ? "student" : "mentor",
-    senderName:
-      m.sender_id === user.id ? profile.full_name : (mentorInfo?.full_name ?? "Mentor"),
-    partnerId: profile.id,
-    partnerName: profile.full_name,
-    content: m.content,
-    timeLabel: new Date(m.sent_at).toLocaleTimeString([], {
-      hour: "2-digit",
-      minute: "2-digit",
-    }),
-    isRead: Boolean(m.read_at),
-  }));
+  const liveMessages: ChatMessage[] = (messageRows ?? []).map((m) => {
+    const isMine = m.sender_id === user.id;
+    const otherUserId = isMine ? m.receiver_id : m.sender_id;
+    const otherMentor = mentorByUserId.get(otherUserId);
+    return {
+      id: m.id,
+      senderRole: isMine ? "student" : "mentor",
+      senderName: isMine ? profile.full_name : (otherMentor?.fullName ?? "Mentor"),
+      partnerId: otherUserId,
+      partnerName: otherMentor?.fullName ?? "Mentor",
+      content: m.content,
+      timeLabel: new Date(m.sent_at).toLocaleTimeString([], {
+        hour: "2-digit",
+        minute: "2-digit",
+      }),
+      isRead: Boolean(m.read_at),
+    };
+  });
 
-  const unreadChatCount = (messageRows ?? []).filter(
-    (m) => m.receiver_id === user.id && !m.read_at
-  ).length;
+  const unreadByMentor: Record<string, number> = {};
+  for (const m of messageRows ?? []) {
+    if (m.receiver_id === user.id && !m.read_at) {
+      unreadByMentor[m.sender_id] = (unreadByMentor[m.sender_id] ?? 0) + 1;
+    }
+  }
+  const unreadChatCount = Object.values(unreadByMentor).reduce((a, b) => a + b, 0);
 
   const earnedSet = new Set((earnedAchievements ?? []).map((e) => e.achievement_id));
   const liveAchievements: AchievementItem[] = (allAchievements ?? []).map((a) => ({
@@ -193,12 +222,83 @@ export default async function StudentDashboardPage() {
     category: r.category,
   }));
 
+  // Load student's assigned cohort + peer streak board safely via admin client.
+  let studentCohort: CohortGroupData | null = null;
+  if (process.env.SUPABASE_SERVICE_ROLE_KEY) {
+    const admin = createAdminClient();
+    const { data: membership } = await admin
+      .from("cohort_members")
+      .select("cohort_id, cohorts(id, name, career_track, class_band, board_scope)")
+      .eq("student_id", profile.id)
+      .limit(1)
+      .maybeSingle();
+
+    const cohObj = membership?.cohorts
+      ? Array.isArray(membership.cohorts)
+        ? membership.cohorts[0]
+        : membership.cohorts
+      : null;
+
+    if (cohObj) {
+      const [{ data: memberRows }, { data: cohMsgRows }] = await Promise.all([
+        admin
+          .from("cohort_members")
+          .select("student_profiles(id, full_name, class_level, board, streak_days, consistency_score, board_focus)")
+          .eq("cohort_id", cohObj.id),
+        admin
+          .from("cohort_messages")
+          .select("id, sender_id, sender_name, sender_role, content, sent_at")
+          .eq("cohort_id", cohObj.id)
+          .order("sent_at", { ascending: true })
+          .limit(80),
+      ]);
+
+      studentCohort = {
+        id: cohObj.id,
+        name: cohObj.name,
+        careerTrack: cohObj.career_track as CareerTrack,
+        classBand: cohObj.class_band,
+        boardScope: cohObj.board_scope,
+        members: (memberRows ?? [])
+          .map((m) => {
+            const sp = Array.isArray(m.student_profiles)
+              ? m.student_profiles[0]
+              : m.student_profiles;
+            if (!sp) return null;
+            return {
+              studentId: sp.id,
+              fullName: sp.full_name,
+              classLevel: sp.class_level,
+              board: sp.board,
+              streakDays: sp.streak_days ?? 0,
+              consistencyScore: sp.consistency_score ?? 0,
+              boardFocus: Boolean(sp.board_focus),
+            };
+          })
+          .filter((item): item is NonNullable<typeof item> => item !== null),
+        messages: (cohMsgRows ?? []).map((cm) => ({
+          id: cm.id,
+          senderId: cm.sender_id,
+          senderName: cm.sender_name,
+          senderRole: cm.sender_role,
+          content: cm.content,
+          timeLabel: new Date(cm.sent_at).toLocaleTimeString([], {
+            hour: "2-digit",
+            minute: "2-digit",
+          }),
+        })),
+      };
+    }
+  }
+
   return (
     <StudentDashboardClient
       currentUserId={user.id}
       studentProfileId={profile.id}
-      mentorUserId={mentorInfo?.user_id}
-      mentorName={mentorInfo?.full_name}
+      mentorUserId={primaryMentor?.mentorUserId}
+      mentorName={primaryMentor?.fullName}
+      assignedMentors={assignedMentors}
+      initialUnreadByMentor={unreadByMentor}
       studentName={profile.full_name}
       classLevel={profile.class_level}
       city={profile.city}
@@ -211,6 +311,7 @@ export default async function StudentDashboardPage() {
       initialMessages={liveMessages}
       initialAchievements={liveAchievements}
       initialResources={liveResources}
+      initialCohort={studentCohort}
     />
   );
 }
