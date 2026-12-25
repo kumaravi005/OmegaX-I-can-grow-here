@@ -1,4 +1,4 @@
--- OmegaX Starter Seed Data (Safe & Idempotent — run after migrations 0001-0004)
+-- OmegaX Starter Seed Data (Safe & Idempotent — run after migrations 0001-0006)
 -- Populates achievement definitions and reusable starter task templates.
 
 insert into public.achievements (title, description)

@@ -1,6 +1,6 @@
 # OmegaX Implementation Status & Next Steps (₹0/month Stack)
 
-Last updated after live-mode polish (`0004_live_polish.sql` + `seed.sql`).
+Last updated after cohorts/tracks (`0005_cohorts_and_tracks.sql`), multi-subject mentor isolation (`0006_subject_mentors.sql`), cohort mentor assignment, and real mentors section.
 
 ## 1. Completed in Code
 
@@ -14,10 +14,13 @@ Last updated after live-mode polish (`0004_live_polish.sql` + `seed.sql`).
 - `0002_leads_and_subscriptions.sql` — extends `student_profiles` (`board`, `father_name`, `address`), adds `clarity_requests` & manual UPI `subscriptions`.
 - `0003_mentorship_hub.sql` — `mentor_notes` (private mentor/admin), `weekly_checkins`, `resources`.
 - `0004_live_polish.sql` — `users.is_active`, `student_profiles.streak_days` / `last_active_at`, `student_tasks` extension request columns, and `supabase_realtime` publication for `messages` & `notifications`.
+- `0005_cohorts_and_tracks.sql` — 7 `career_track` values, `board_focus`, `cohorts`, `cohort_members`, and mentor-moderated `cohort_messages` with Realtime.
+- `0006_subject_mentors.sql` — `mentor_assignments.subject` for multi-subject teachers and strict per-mentor RLS on `student_tasks`, `submissions`, and `is_mentor_of_cohort()`.
 - `seed.sql` — idempotent starter badges (`achievements`) and task templates (`tasks`).
 
 ### APIs (`src/app/api/`)
-- **Admin**: `/api/admin/users` (`GET`/`POST` w/ rollback/`PATCH` password reset), `/api/admin/users/[id]` (`PATCH` profile & active/paused soft-ban), `/api/admin/assignments` (`POST`, demotes previous `is_primary` & notifies both), `/api/admin/subscriptions` (`POST`/`PATCH` status/expiry).
+- **Admin**: `/api/admin/users` (`GET`/`POST` w/ rollback/`PATCH` password reset), `/api/admin/users/[id]` (`PATCH` profile & active/paused soft-ban), `/api/admin/assignments` (`POST` subject-wise assign/`DELETE` remove), `/api/admin/cohorts` (`POST` assign cohort mentor owner/`PATCH` switch student track), `/api/admin/subscriptions` (`POST`/`PATCH` status/expiry).
+- **Cohorts**: `/api/cohorts/messages` (`POST` strict cohort owner/member check, `DELETE` cohort owner/admin moderation).
 - **Leads**: `/api/leads` (`POST` public w/ 60s mobile cooldown, `GET`/`PATCH` admin).
 - **Mentor**: `/api/mentor/tasks` (`POST` w/ notification), `/api/mentor/review` (`POST` +25 pts, level-up, auto-award badges, notification), `/api/mentor/sessions` (`POST` w/ auto `session_attendees` & notifications), `/api/mentor/attendance` (`POST`), `/api/mentor/extension` (`POST` approve/reject + deadline extension).
 - **Student**: `/api/student/submissions` (`POST` w/ streak/activity update, badge check, mentor notification), `/api/student/extension` (`POST` persist + notify mentor).
@@ -31,11 +34,10 @@ Last updated after live-mode polish (`0004_live_polish.sql` + `seed.sql`).
 
 ## 2. Still Required Outside Code (You Do This to Go Live)
 1. Create a free **Supabase** project and disable public self-signup.
-2. Run migrations `0001` → `0004` and optionally `seed.sql` via SQL Editor (see [SETUP.md](../supabase/SETUP.md)).
+2. Run migrations `0001` → `0006` and optionally `seed.sql` via SQL Editor (see [SETUP.md](../supabase/SETUP.md)).
 3. Add env vars (`NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, optional `NEXT_PUBLIC_SITE_URL`) in `.env.local` and Vercel.
 4. Promote the first `core_admin` account via SQL.
 5. Deploy to Vercel and set GitHub Actions secret `APP_HEALTH_URL` for `.github/workflows/keep-alive.yml`.
-6. Replace placeholder mentor profiles/photos (`public/mentor1-3.png`) once real mentor bios & photos are ready.
 
 ## 3. Optional Future Enhancements
 - Split `src/app/page.tsx` into Server Components + small client islands for even faster Android 4G load.
