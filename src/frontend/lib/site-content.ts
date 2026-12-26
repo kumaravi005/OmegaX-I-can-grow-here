@@ -77,11 +77,11 @@ export const MENTORS: MentorProfile[] = [
 
 export const TIMELINE_WEEKS = [
   {
-    title: "Week 1: Global Session",
-    desc: "All mentors + all students together.",
+    title: "Week 1: Monthly Kickoff",
+    desc: "All mentors and students meet together to set goals and join career Q&A.",
     details:
-      "An inspiring kickoff session where you connect with our global network of students and leaders. We lay out the month's vision, explore emerging career landscapes, and engage in high-energy interactive Q&As.",
-    metrics: { type: "Collaboration", value: "Global", progress: 100 },
+      "A live kickoff session where students and mentors meet together virtually. We align on the month's study priorities, explore real career options, and answer student questions openly.",
+    metrics: { type: "Collaboration", value: "Combined", progress: 100 },
     color: "#03AED2",
     nodes: [
       { label: "Lead Mentor", role: "expert", x: 50, y: 15 },
@@ -98,27 +98,27 @@ export const TIMELINE_WEEKS = [
     ],
   },
   {
-    title: "Week 2: 1-on-1 Deep Dive",
-    desc: "Personal check-in with primary mentor.",
+    title: "Week 2: Personal Check-In",
+    desc: "1-on-1 virtual meeting with your lead mentor to plan studies and clear doubts.",
     details:
-      "A private coaching session to diagnose your unique roadblocks, map personalized goals, and set up your habit loops. Your primary mentor helps you overcome specific doubts and optimize your daily routine.",
+      "A private virtual meeting to identify your real roadblocks, adjust study targets, and build a realistic daily routine. Your lead mentor addresses subject doubts directly.",
     metrics: { type: "Personalization", value: "Direct", progress: 95 },
     color: "#F8DE22",
     nodes: [
-      { label: "Primary Mentor", role: "expert", x: 30, y: 50 },
+      { label: "Lead Mentor", role: "expert", x: 30, y: 50 },
       { label: "You", role: "student-active", x: 70, y: 50 },
     ],
     connections: [{ from: 0, to: 1 }],
   },
   {
-    title: "Week 3: Group Focus",
-    desc: "Small groups of 5-10 students.",
+    title: "Week 3: Peer Group Session",
+    desc: "Small groups of 5–10 students with similar goals practice and solve together.",
     details:
-      "Deep-dive workshops in micro-cohorts of peers with similar goals. Facilitated by a specialist mentor, you collaborate on mini-projects, pitch ideas, and practice public speaking in a supportive environment.",
-    metrics: { type: "Peer Synergy", value: "Micro-Cohort", progress: 85 },
+      "Focused virtual sessions with peers preparing for the same class or goal. Guided by a subject mentor, you discuss problems, share progress, and build speaking clarity in a supportive space.",
+    metrics: { type: "Peer Learning", value: "5–10 Students", progress: 85 },
     color: "#F45B26",
     nodes: [
-      { label: "Specialist", role: "expert", x: 50, y: 50 },
+      { label: "Subject Mentor", role: "expert", x: 50, y: 50 },
       { label: "You", role: "student-active", x: 50, y: 15 },
       { label: "Peer 1", role: "student", x: 85, y: 35 },
       { label: "Peer 2", role: "student", x: 75, y: 80 },
@@ -134,16 +134,16 @@ export const TIMELINE_WEEKS = [
     ],
   },
   {
-    title: "Week 4: 1-on-1 Review",
-    desc: "Month review and next steps.",
+    title: "Week 4: Progress Review",
+    desc: "Review completed targets, fix weak areas, and lock next month's study plan.",
     details:
-      "Analyze your progress tracking system, celebrate consistency, and review submissions. You receive comprehensive feedback and align on your tailored roadmap for the upcoming cycle.",
-    metrics: { type: "Accountability", value: "Roadmap Out", progress: 100 },
+      "Review your completed tasks, consistency streaks, and submitted work with your mentor. Get honest feedback on weak spots and lock in a clear plan for the next month.",
+    metrics: { type: "Accountability", value: "Next Plan", progress: 100 },
     color: "#D12052",
     nodes: [
-      { label: "Primary Mentor", role: "expert", x: 30, y: 35 },
+      { label: "Lead Mentor", role: "expert", x: 30, y: 35 },
       { label: "You (Review)", role: "student-active", x: 70, y: 35 },
-      { label: "Roadmap Map", role: "target", x: 50, y: 75 },
+      { label: "Next Month Plan", role: "target", x: 50, y: 75 },
     ],
     connections: [
       { from: 0, to: 2 },
