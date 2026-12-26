@@ -4,13 +4,16 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
+  ArrowRight,
   Calendar,
   ChevronRight,
   Info,
   LogIn,
+  Menu,
   Phone,
   Tag,
   Users,
+  X,
 } from "lucide-react";
 import { PUBLIC_NAV_ITEMS } from "@/frontend/lib/site-content";
 
@@ -36,57 +39,65 @@ export function PublicHeader() {
   }, [isMobileMenuOpen]);
 
   return (
-    <nav className="fixed top-0 w-full z-50 bg-[#F8DE22] border-b border-[#060608]/10 shadow-[0_2px_16px_-4px_rgba(248,222,34,0.22)] transition-all duration-300">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 md:px-8 h-14 sm:h-16 md:h-20 flex items-center justify-between">
+    <header className="fixed top-0 w-full z-50 bg-[#F8DE22] border-b border-black/[0.08]">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 md:h-[72px] flex items-center justify-between gap-4">
         <Link
           href="/"
-          className="inline-flex flex-col items-center w-fit leading-none"
+          className="inline-flex flex-col items-center w-fit leading-none shrink-0"
         >
-          <span className="text-[24px] sm:text-[28px] font-black tracking-tighter text-[#060608] leading-[0.95] whitespace-nowrap">
+          <span className="text-[24px] sm:text-[26px] font-black tracking-tighter text-slate-950 leading-[0.95] whitespace-nowrap">
             Omega<span className="text-[#D12052]">X</span>
           </span>
-          <span className="text-[6.5px] sm:text-[7.5px] font-semibold uppercase tracking-[0.12em] text-[#060608]/80 mt-[5px] whitespace-nowrap">
+          <span className="text-[6.5px] sm:text-[7px] font-bold uppercase tracking-[0.14em] text-slate-900/75 mt-[4px] whitespace-nowrap">
             Look Beyond Limits
           </span>
         </Link>
 
-        {/* Desktop Menu + Sign In */}
-        <div className="hidden md:flex items-center gap-3">
-          <div className="flex items-center gap-1" role="navigation" aria-label="Main navigation">
-            {PUBLIC_NAV_ITEMS.map((item) => {
-              const isActive =
-                pathname === item.href ||
-                pathname.startsWith(`${item.href}/`);
-              return (
-                <Link
-                  key={item.href}
-                  href={item.href}
-                  className={`relative px-3 py-1.5 text-[13.5px] font-semibold transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#060608]/40 rounded-md ${
-                    isActive
-                      ? "text-[#060608]"
-                      : "text-[#060608]/70 hover:text-[#060608]"
-                  }`}
-                >
-                  {item.label}
-                  {isActive && (
-                    <span
-                      className="absolute left-3 right-3 -bottom-0.5 h-[2px] rounded-full bg-[#060608]"
-                      aria-hidden="true"
-                    />
-                  )}
-                </Link>
-              );
-            })}
-          </div>
+        {/* Desktop Navigation */}
+        <nav
+          className="hidden md:flex items-center gap-1"
+          aria-label="Main navigation"
+        >
+          {PUBLIC_NAV_ITEMS.map((item) => {
+            const isActive =
+              pathname === item.href || pathname.startsWith(`${item.href}/`);
+            return (
+              <Link
+                key={item.href}
+                href={item.href}
+                className={`relative px-3.5 py-2 text-[13.5px] font-semibold transition-colors rounded-lg ${
+                  isActive
+                    ? "text-slate-950"
+                    : "text-slate-900/70 hover:text-slate-950 hover:bg-black/[0.04]"
+                }`}
+              >
+                {item.label}
+                {isActive && (
+                  <span
+                    className="absolute left-3.5 right-3.5 bottom-0.5 h-[2px] rounded-full bg-slate-950"
+                    aria-hidden="true"
+                  />
+                )}
+              </Link>
+            );
+          })}
+        </nav>
 
-          <span className="h-5 w-px bg-[#060608]/15 mx-1.5" aria-hidden="true" />
-
+        {/* Desktop Actions */}
+        <div className="hidden md:flex items-center gap-2.5 shrink-0">
           <Link
             href="/login"
-            className="inline-flex items-center gap-1.5 bg-[#060608] text-white hover:bg-[#1a1a22] px-5 py-2 rounded-full text-[13.5px] font-bold tracking-[-0.01em] transition-all duration-200 hover:-translate-y-[1px] active:translate-y-0 active:scale-[0.98] shadow-[0_4px_12px_rgba(6,6,8,0.2)] hover:shadow-[0_6px_16px_rgba(6,6,8,0.28)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#060608]/50 focus-visible:ring-offset-2 focus-visible:ring-offset-[#F8DE22]"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-[13.5px] font-semibold text-slate-950 hover:bg-black/[0.05] transition"
           >
-            <LogIn className="h-3.5 w-3.5 text-[#F8DE22]" />
+            <LogIn className="h-3.5 w-3.5" />
             Sign In
+          </Link>
+          <Link
+            href="/contact"
+            className="inline-flex items-center gap-1.5 bg-slate-950 text-white hover:bg-slate-800 px-4 py-2 rounded-lg text-[13.5px] font-semibold transition shadow-xs"
+          >
+            Start Free
+            <ArrowRight className="h-3.5 w-3.5" />
           </Link>
         </div>
 
@@ -94,39 +105,31 @@ export function PublicHeader() {
         <button
           type="button"
           onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
-          className="md:hidden p-2 text-[#060608] hover:opacity-75 transition-opacity duration-200 z-50 focus:outline-none"
+          className="md:hidden p-2 rounded-lg text-slate-950 hover:bg-black/[0.06] transition"
           aria-label="Toggle navigation menu"
         >
-          {isMobileMenuOpen ? (
-            <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-            </svg>
-          ) : (
-            <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16m-7 6h7" />
-            </svg>
-          )}
+          {isMobileMenuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
         </button>
       </div>
 
       {/* Mobile Backdrop */}
       {isMobileMenuOpen && (
         <div
-          className="md:hidden fixed inset-0 top-14 sm:top-16 z-40 bg-black/55 backdrop-blur-[2px]"
+          className="md:hidden fixed inset-0 top-16 z-40 bg-slate-900/30 backdrop-blur-[2px]"
           onClick={() => setIsMobileMenuOpen(false)}
           aria-hidden="true"
         />
       )}
 
-      {/* Mobile Compact Dropdown */}
+      {/* Mobile Dropdown */}
       <div
-        className={`md:hidden fixed top-[64px] sm:top-[72px] right-4 z-50 w-60 max-w-[calc(100vw-2rem)] rounded-2xl bg-[#0b0b10]/95 backdrop-blur-xl border border-white/10 shadow-[0_20px_50px_rgba(0,0,0,0.75)] transition-all duration-200 origin-top-right ${
+        className={`md:hidden fixed top-[72px] right-4 left-4 z-50 rounded-2xl bg-white border border-slate-200 shadow-2xl transition-all duration-200 origin-top ${
           isMobileMenuOpen
             ? "opacity-100 scale-100 translate-y-0 pointer-events-auto"
             : "opacity-0 scale-95 -translate-y-2 pointer-events-none"
         }`}
       >
-        <div className="flex flex-col p-2" role="navigation" aria-label="Mobile navigation">
+        <div className="flex flex-col p-2.5" role="navigation" aria-label="Mobile navigation">
           {PUBLIC_NAV_ITEMS.map((item) => {
             const Icon = MOBILE_ICONS[item.href] ?? Info;
             const isActive = pathname === item.href;
@@ -135,40 +138,47 @@ export function PublicHeader() {
                 key={item.href}
                 href={item.href}
                 onClick={() => setIsMobileMenuOpen(false)}
-                className={`group flex items-center justify-between rounded-xl px-3 py-2.5 text-sm font-medium active:scale-[0.98] transition ${
+                className={`flex items-center justify-between rounded-xl px-3.5 py-2.5 text-sm font-medium transition ${
                   isActive
-                    ? "bg-white/10 text-[#F8DE22]"
-                    : "text-zinc-200 hover:bg-white/[0.08] hover:text-white"
+                    ? "bg-slate-100 text-slate-950 font-semibold"
+                    : "text-slate-700 hover:bg-slate-50"
                 }`}
               >
                 <span className="flex items-center gap-3">
                   <Icon
-                    className={`h-4 w-4 transition-colors ${
-                      isActive ? "text-[#F8DE22]" : "text-zinc-500 group-hover:text-[#F8DE22]"
+                    className={`h-4 w-4 ${
+                      isActive ? "text-slate-950" : "text-slate-400"
                     }`}
                   />
                   {item.label}
                 </span>
-                <ChevronRight className="h-3.5 w-3.5 text-zinc-600 group-hover:text-zinc-300 transition-colors" />
+                <ChevronRight className="h-4 w-4 text-slate-300" />
               </Link>
             );
           })}
 
-          <div className="my-1.5 mx-2 border-t border-white/10" />
+          <div className="my-2 border-t border-slate-100" />
 
-          <Link
-            href="/login"
-            onClick={() => setIsMobileMenuOpen(false)}
-            className="flex items-center justify-between rounded-xl px-3 py-2.5 text-sm font-bold text-[#F8DE22] hover:bg-[#F8DE22]/10 active:scale-[0.98] transition"
-          >
-            <span className="flex items-center gap-3">
+          <div className="grid grid-cols-2 gap-2 p-1">
+            <Link
+              href="/login"
+              onClick={() => setIsMobileMenuOpen(false)}
+              className="flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm font-semibold text-slate-900 hover:bg-slate-50"
+            >
               <LogIn className="h-4 w-4" />
               Sign In
-            </span>
-            <ChevronRight className="h-3.5 w-3.5 opacity-70" />
-          </Link>
+            </Link>
+            <Link
+              href="/contact"
+              onClick={() => setIsMobileMenuOpen(false)}
+              className="flex items-center justify-center gap-1.5 rounded-xl bg-slate-950 px-3 py-2.5 text-sm font-semibold text-white hover:bg-slate-800"
+            >
+              Start Free
+              <ArrowRight className="h-4 w-4" />
+            </Link>
+          </div>
         </div>
       </div>
-    </nav>
+    </header>
   );
 }

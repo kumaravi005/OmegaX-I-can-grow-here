@@ -3,7 +3,11 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { CheckCircle2, MessageCircle, X } from "lucide-react";
 import { isValidIndianMobile, normalizeMobile } from "@/backend/lib/auth";
-import { CAREER_TRACKS, getTrackMeta, type CareerTrack } from "@/backend/lib/tracks";
+import {
+  CAREER_TRACKS,
+  getTrackMeta,
+  type CareerTrack,
+} from "@/backend/lib/tracks";
 
 interface ClaritySessionModalProps {
   open: boolean;
@@ -100,7 +104,6 @@ export function ClaritySessionModal({
         setSavedToDb(Boolean(result.saved));
       }
     } catch {
-      // Even if saving fails offline, still let the user send via WhatsApp.
       setSavedToDb(false);
     } finally {
       setSubmitting(false);
@@ -124,9 +127,12 @@ export function ClaritySessionModal({
   );
   const whatsappUrl = `https://wa.me/${whatsappNumber}?text=${whatsappMessage}`;
 
+  const inputClass =
+    "w-full rounded-lg bg-white border border-slate-300 px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-slate-900 focus:ring-2 focus:ring-slate-900/10";
+
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/75 backdrop-blur-sm p-0 sm:p-4"
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-950/50 backdrop-blur-[2px] p-0 sm:p-4"
       onClick={handleResetAndClose}
     >
       <div
@@ -134,16 +140,16 @@ export function ClaritySessionModal({
         aria-modal="true"
         aria-labelledby="clarity-modal-title"
         onClick={(e) => e.stopPropagation()}
-        className="glass-panel bg-[#0d0d14] rounded-t-3xl sm:rounded-3xl border border-white/15 w-full max-w-lg max-h-[90dvh] overflow-y-auto p-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:p-7 shadow-2xl"
+        className="light-portal bg-white rounded-t-2xl sm:rounded-2xl border border-slate-200 w-full max-w-lg max-h-[90dvh] overflow-y-auto p-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:p-7 shadow-2xl"
       >
         <div className="flex items-start justify-between gap-4 mb-5">
           <div>
-            <p className="text-[11px] font-bold uppercase tracking-widest text-[#F8DE22]">
-              {selectedPlan ? `Plan: ${selectedPlan}` : "Free Session"}
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+              {selectedPlan ? `Selected Plan: ${selectedPlan}` : "Free 7-Day Discovery Week"}
             </p>
             <h3
               id="clarity-modal-title"
-              className="text-xl sm:text-2xl font-extrabold text-white mt-0.5"
+              className="text-xl font-bold tracking-tight text-slate-950 mt-0.5"
             >
               {selectedPlan ? "Join Discovery Week" : "Book Career Clarity Session"}
             </h3>
@@ -152,41 +158,41 @@ export function ClaritySessionModal({
             type="button"
             onClick={handleResetAndClose}
             aria-label="Close form"
-            className="rounded-xl p-1.5 text-zinc-400 hover:bg-white/10 hover:text-white transition cursor-pointer"
+            className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-900 transition cursor-pointer"
           >
             <X className="h-5 w-5" />
           </button>
         </div>
 
         {submitted ? (
-          <div className="text-center py-4 space-y-5">
-            <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">
-              <CheckCircle2 className="h-7 w-7" />
+          <div className="text-center py-6 space-y-4">
+            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-emerald-50 border border-emerald-200">
+              <CheckCircle2 className="h-6 w-6 text-emerald-600" />
             </div>
             <div>
-              <h4 className="text-lg font-extrabold text-white">
-                Request {savedToDb ? "Saved" : "Ready"}, {name.trim()}!
+              <h4 className="text-lg font-bold text-slate-950">
+                Request Received!
               </h4>
-              <p className="text-sm text-zinc-400 mt-1.5 leading-relaxed">
+              <p className="text-sm text-slate-600 mt-1.5 max-w-sm mx-auto leading-relaxed">
                 {savedToDb
-                  ? "Your details are saved with OmegaX. Tap below to message us on WhatsApp for faster scheduling."
-                  : "Tap below to send your details directly on WhatsApp so the OmegaX team can schedule your free session."}
+                  ? "Your details are saved safely. You can also message us on WhatsApp for faster confirmation."
+                  : "Tap below to send your details straight to our mentorship team on WhatsApp."}
               </p>
             </div>
-            <div className="flex flex-col gap-3 pt-2">
+            <div className="flex flex-col sm:flex-row items-center justify-center gap-2.5 pt-2">
               <a
                 href={whatsappUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-[#25D366] text-zinc-950 font-extrabold text-sm py-3.5 hover:brightness-110 transition"
+                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 px-5 py-2.5 text-sm font-semibold text-white transition"
               >
                 <MessageCircle className="h-4 w-4" />
-                Send Details on WhatsApp
+                Continue on WhatsApp
               </a>
               <button
                 type="button"
                 onClick={handleResetAndClose}
-                className="w-full rounded-xl border border-white/10 bg-white/5 py-3 text-sm font-semibold text-zinc-300 hover:bg-white/10 transition cursor-pointer"
+                className="w-full sm:w-auto rounded-lg border border-slate-300 bg-white px-5 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer"
               >
                 Done
               </button>
@@ -194,171 +200,131 @@ export function ClaritySessionModal({
           </div>
         ) : (
           <form onSubmit={handleSubmit} className="space-y-4">
-            <div>
-              <label
-                htmlFor="clarity-name"
-                className="block text-xs font-bold uppercase tracking-wider text-zinc-400 mb-1.5"
-              >
-                Student Name
-              </label>
-              <input
-                id="clarity-name"
-                type="text"
-                required
-                placeholder="Enter full name"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                className="w-full rounded-xl bg-zinc-950/90 border border-white/10 px-4 py-3 sm:py-2.5 text-base sm:text-sm text-white placeholder:text-zinc-600 focus:outline-none focus:border-[#F45B26] transition"
-              />
-            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+              <div className="sm:col-span-2">
+                <label className="block text-xs font-medium text-slate-700 mb-1">
+                  Student Full Name *
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  placeholder="e.g. Riya Kumari"
+                  className={inputClass}
+                />
+              </div>
 
-            <div className="grid grid-cols-2 gap-3">
               <div>
-                <label
-                  htmlFor="clarity-class"
-                  className="block text-xs font-bold uppercase tracking-wider text-zinc-400 mb-1.5"
-                >
-                  Class
+                <label className="block text-xs font-medium text-slate-700 mb-1">
+                  Class *
                 </label>
                 <select
-                  id="clarity-class"
                   value={classLevel}
                   onChange={(e) => setClassLevel(e.target.value)}
-                  className="w-full rounded-xl bg-zinc-950/90 border border-white/10 px-3.5 py-3 sm:py-2.5 text-base sm:text-sm text-white focus:outline-none focus:border-[#F45B26] transition"
+                  className={inputClass}
                 >
-                  {CLASSES.map((cls) => (
-                    <option key={cls} value={cls}>
-                      Class {cls}
+                  {CLASSES.map((c) => (
+                    <option key={c} value={c}>
+                      Class {c}
                     </option>
                   ))}
                 </select>
               </div>
 
               <div>
-                <label
-                  htmlFor="clarity-board"
-                  className="block text-xs font-bold uppercase tracking-wider text-zinc-400 mb-1.5"
-                >
-                  Board
+                <label className="block text-xs font-medium text-slate-700 mb-1">
+                  Board *
                 </label>
                 <select
-                  id="clarity-board"
                   value={board}
                   onChange={(e) => setBoard(e.target.value)}
-                  className="w-full rounded-xl bg-zinc-950/90 border border-white/10 px-3.5 py-3 sm:py-2.5 text-base sm:text-sm text-white focus:outline-none focus:border-[#F45B26] transition"
+                  className={inputClass}
                 >
-                  {BOARDS.map((item) => (
-                    <option key={item} value={item}>
-                      {item}
+                  {BOARDS.map((b) => (
+                    <option key={b} value={b}>
+                      {b}
                     </option>
                   ))}
                 </select>
               </div>
-            </div>
 
-            <div>
-              <label
-                htmlFor="clarity-track"
-                className="block text-xs font-bold uppercase tracking-wider text-zinc-400 mb-1.5"
-              >
-                Career / Exam Goal
-              </label>
-              <select
-                id="clarity-track"
-                value={careerTrack}
-                onChange={(e) => {
-                  const next = e.target.value as CareerTrack;
-                  setCareerTrack(next);
-                  if (next === "board_excellence") setBoardFocus(true);
-                }}
-                className="w-full rounded-xl bg-zinc-950/90 border border-white/10 px-3.5 py-3 sm:py-2.5 text-base sm:text-sm text-white focus:outline-none focus:border-[#F45B26] transition"
-              >
-                {CAREER_TRACKS.map((track) => (
-                  <option key={track.id} value={track.id}>
-                    {track.label}
-                  </option>
-                ))}
-              </select>
-              {careerTrack !== "board_excellence" &&
-                (classLevel === "10" || classLevel === "12") && (
-                  <label className="mt-2 inline-flex items-center gap-2 text-xs text-zinc-300 cursor-pointer">
+              <div className="sm:col-span-2">
+                <label className="block text-xs font-medium text-slate-700 mb-1">
+                  Primary Goal / Track *
+                </label>
+                <select
+                  value={careerTrack}
+                  onChange={(e) => setCareerTrack(e.target.value as CareerTrack)}
+                  className={inputClass}
+                >
+                  {CAREER_TRACKS.map((tr) => (
+                    <option key={tr.id} value={tr.id}>
+                      {tr.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              {(classLevel === "10" || classLevel === "12") &&
+                careerTrack !== "board_excellence" && (
+                  <label className="sm:col-span-2 flex items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-medium text-slate-700 cursor-pointer">
                     <input
                       type="checkbox"
                       checked={boardFocus}
                       onChange={(e) => setBoardFocus(e.target.checked)}
-                      className="accent-[#F8DE22]"
+                      className="accent-slate-900"
                     />
-                    Also focusing on 90%+ in Class {classLevel} Boards
+                    Also focus on Class {classLevel} {board} Board Exams
                   </label>
                 )}
-            </div>
 
-            <div>
-              <label
-                htmlFor="clarity-mobile"
-                className="block text-xs font-bold uppercase tracking-wider text-zinc-400 mb-1.5"
-              >
-                Mobile Number
-              </label>
-              <div className="relative">
-                <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-sm text-zinc-500 font-medium select-none">
-                  +91
-                </span>
+              <div>
+                <label className="block text-xs font-medium text-slate-700 mb-1">
+                  Mobile Number *
+                </label>
                 <input
-                  id="clarity-mobile"
                   type="tel"
-                  inputMode="numeric"
                   required
-                  maxLength={13}
-                  placeholder="9876543210"
+                  inputMode="numeric"
                   value={mobile}
                   onChange={(e) => setMobile(e.target.value)}
-                  className="w-full rounded-xl bg-zinc-950/90 border border-white/10 pl-12 pr-4 py-3 sm:py-2.5 text-base sm:text-sm text-white placeholder:text-zinc-600 focus:outline-none focus:border-[#F45B26] transition"
+                  placeholder="10-digit number"
+                  className={inputClass}
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium text-slate-700 mb-1">
+                  Father&apos;s Name *
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={fatherName}
+                  onChange={(e) => setFatherName(e.target.value)}
+                  placeholder="Parent's full name"
+                  className={inputClass}
+                />
+              </div>
+
+              <div className="sm:col-span-2">
+                <label className="block text-xs font-medium text-slate-700 mb-1">
+                  City / Address *
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={address}
+                  onChange={(e) => setAddress(e.target.value)}
+                  placeholder="Town / Village, District, State"
+                  className={inputClass}
                 />
               </div>
             </div>
 
-            <div>
-              <label
-                htmlFor="clarity-father"
-                className="block text-xs font-bold uppercase tracking-wider text-zinc-400 mb-1.5"
-              >
-                Father&apos;s Name
-              </label>
-              <input
-                id="clarity-father"
-                type="text"
-                required
-                placeholder="Enter father's name"
-                value={fatherName}
-                onChange={(e) => setFatherName(e.target.value)}
-                className="w-full rounded-xl bg-zinc-950/90 border border-white/10 px-4 py-3 sm:py-2.5 text-base sm:text-sm text-white placeholder:text-zinc-600 focus:outline-none focus:border-[#F45B26] transition"
-              />
-            </div>
-
-            <div>
-              <label
-                htmlFor="clarity-address"
-                className="block text-xs font-bold uppercase tracking-wider text-zinc-400 mb-1.5"
-              >
-                Address
-              </label>
-              <textarea
-                id="clarity-address"
-                rows={2}
-                required
-                placeholder="Village / Locality, City, District"
-                value={address}
-                onChange={(e) => setAddress(e.target.value)}
-                className="w-full rounded-xl bg-zinc-950/90 border border-white/10 px-4 py-3 sm:py-2.5 text-base sm:text-sm text-white placeholder:text-zinc-600 focus:outline-none focus:border-[#F45B26] transition"
-              />
-            </div>
-
             {error && (
-              <p
-                role="alert"
-                className="rounded-xl border border-[#D12052]/40 bg-[#D12052]/10 px-4 py-2.5 text-xs text-rose-200"
-              >
+              <p className="rounded-lg bg-rose-50 border border-rose-200 px-3 py-2 text-xs font-medium text-rose-700">
                 {error}
               </p>
             )}
@@ -366,10 +332,14 @@ export function ClaritySessionModal({
             <button
               type="submit"
               disabled={submitting}
-              className="w-full rounded-xl bg-[linear-gradient(135deg,#F45B26_0%,#D12052_100%)] py-3.5 text-sm font-extrabold text-white transition hover:brightness-110 active:scale-[0.99] disabled:opacity-60 cursor-pointer shadow-[0_10px_28px_-6px_rgba(244,91,38,0.45)]"
+              className="w-full rounded-lg bg-slate-950 hover:bg-slate-800 py-3 text-sm font-semibold text-white transition cursor-pointer disabled:opacity-60"
             >
-              {submitting ? "Submitting..." : "Submit Request"}
+              {submitting ? "Submitting..." : "Request Free Clarity Session"}
             </button>
+
+            <p className="text-center text-[11px] text-slate-500">
+              No payment required now • We&apos;ll confirm on WhatsApp within 24 hours.
+            </p>
           </form>
         )}
       </div>
