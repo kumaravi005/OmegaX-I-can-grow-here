@@ -1,50 +1,52 @@
 import Link from "next/link";
-import { ChevronRight } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import { PublicPageShell } from "@/frontend/components/PublicPageShell";
 
 export default function AboutPage() {
   return (
     <PublicPageShell>
       {/* Hero / Story */}
-      <section className="py-10 sm:py-12 border-b border-white/5 bg-[#09090c]">
-        <div className="max-w-5xl mx-auto px-4 sm:px-6 md:px-8">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-start">
+      <section className="py-12 sm:py-16 bg-slate-50 border-b border-slate-200/80">
+        <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-start">
             <div className="lg:col-span-7">
-              <p className="text-xs font-bold uppercase tracking-[0.16em] text-[#F8DE22] mb-3">
+              <p className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-500 mb-3">
                 About OmegaX
               </p>
-              <h1 className="text-3xl sm:text-4xl md:text-5xl font-extrabold tracking-tight text-white mb-5 leading-tight">
+              <h1 className="text-3xl sm:text-4xl lg:text-[2.75rem] font-bold tracking-tight text-slate-950 mb-5 leading-tight">
                 Built so small-town students don&apos;t figure out the future alone.
               </h1>
-              <p className="text-sm sm:text-base text-zinc-400 leading-relaxed mb-4">
+              <p className="text-sm sm:text-base text-slate-600 leading-relaxed mb-4">
                 OmegaX is a fully online mentorship platform for students aiming for Engineering, Medical, General Competitions, Defence, Board exams, or building real-world skills. Most students in tier-2 and tier-3 towns never lack intelligence or hard work — they lack someone who has walked the path ahead of them.
               </p>
-              <p className="text-sm sm:text-base text-zinc-300 leading-relaxed">
-                Here, engineers, doctors, PCMB &amp; Arts experts, and experienced teachers guide students virtually with weekly habits, clear roadmaps, and honest feedback so they can <strong className="text-white">look beyond limits</strong>.
+              <p className="text-sm sm:text-base text-slate-700 leading-relaxed">
+                Here, engineers, doctors, PCMB &amp; Arts experts, and experienced teachers guide students virtually with weekly habits, clear roadmaps, and honest feedback so they can <strong className="text-slate-950">look beyond limits</strong>.
               </p>
             </div>
 
-            <div className="lg:col-span-5 border-t lg:border-t-0 lg:border-l border-white/10 pt-6 lg:pt-0 lg:pl-10 space-y-5">
+            <div className="lg:col-span-5 rounded-2xl border border-slate-200 bg-white p-6 space-y-5 shadow-xs">
               {[
                 {
                   value: "Class 8–12",
-                  label: "Focused on the years where career direction and habits matter most",
+                  label: "Focused on the years where career direction and study habits matter most.",
                 },
                 {
                   value: "CBSE & BSEB",
-                  label: "Structured around Indian school schedules and parent expectations",
+                  label: "Structured around Indian school calendars and parent expectations.",
                 },
                 {
                   value: "100% Virtual",
-                  label: "Live calls, subject doubt chats, and cohort groups from anywhere in India",
+                  label: "1-on-1 calls, subject doubt chats, and focused peer cohorts from home.",
                 },
               ].map((stat) => (
                 <div
                   key={stat.value}
-                  className="border-b border-white/10 pb-4 last:border-b-0 last:pb-0"
+                  className="border-b border-slate-100 pb-4 last:border-b-0 last:pb-0"
                 >
-                  <p className="text-xl font-extrabold text-[#F8DE22]">{stat.value}</p>
-                  <p className="text-xs sm:text-sm text-zinc-400 mt-0.5">{stat.label}</p>
+                  <p className="text-lg font-bold text-slate-950">{stat.value}</p>
+                  <p className="text-xs sm:text-sm text-slate-500 mt-0.5 leading-relaxed">
+                    {stat.label}
+                  </p>
                 </div>
               ))}
             </div>
@@ -53,12 +55,12 @@ export default function AboutPage() {
       </section>
 
       {/* Tracks Covered */}
-      <section className="py-10 sm:py-12">
-        <div className="max-w-5xl mx-auto px-4 sm:px-6 md:px-8">
-          <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-white mb-2">
-            Mentorship Across Every Major Path
+      <section className="py-12 sm:py-16">
+        <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
+          <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-950 mb-2">
+            Mentorship across every major path
           </h2>
-          <p className="text-sm text-zinc-400 mb-6 max-w-2xl">
+          <p className="text-sm sm:text-base text-slate-600 mb-8 max-w-2xl">
             Students are grouped with peers sharing the same class band and goal — never dumped into one noisy crowd.
           </p>
 
@@ -73,29 +75,29 @@ export default function AboutPage() {
             ].map((track) => (
               <div
                 key={track.title}
-                className="rounded-2xl border border-white/10 bg-[#0d0d14] p-5"
+                className="rounded-xl border border-slate-200 bg-white p-5 hover:border-slate-300 transition"
               >
-                <h3 className="text-sm sm:text-base font-bold text-white mb-1.5">
+                <h3 className="text-sm sm:text-base font-bold text-slate-950 mb-1.5">
                   {track.title}
                 </h3>
-                <p className="text-xs sm:text-[13px] text-zinc-400 leading-relaxed">
+                <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
                   {track.desc}
                 </p>
               </div>
             ))}
           </div>
 
-          <div className="mt-8 flex flex-wrap items-center gap-3">
+          <div className="mt-10 flex flex-wrap items-center gap-3">
             <Link
               href="/mentors"
-              className="inline-flex items-center gap-1.5 rounded-full bg-[#F8DE22] px-5 py-2.5 text-xs sm:text-sm font-extrabold text-[#060608] hover:brightness-105 transition"
+              className="inline-flex items-center gap-2 rounded-lg bg-slate-950 hover:bg-slate-800 px-5 py-2.5 text-sm font-semibold text-white transition"
             >
               Meet Our Mentors
-              <ChevronRight className="h-4 w-4" />
+              <ArrowRight className="h-4 w-4" />
             </Link>
             <Link
               href="/contact"
-              className="inline-flex items-center gap-1.5 rounded-full border border-white/15 px-5 py-2.5 text-xs sm:text-sm font-bold text-white hover:bg-white/5 transition"
+              className="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 px-5 py-2.5 text-sm font-semibold text-slate-800 transition"
             >
               Book Free Clarity Session
             </Link>

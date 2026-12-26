@@ -96,70 +96,77 @@ export default function ContactPage() {
       `Address: ${address.trim()}`
   );
 
+  const inputClass =
+    "w-full rounded-lg bg-white border border-slate-300 px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-slate-900 focus:ring-2 focus:ring-slate-900/10";
+
   return (
     <PublicPageShell>
-      <section className="py-8 sm:py-12">
-        <div className="max-w-5xl mx-auto px-4 sm:px-6 md:px-8 grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-start">
+      <section className="py-10 sm:py-14 bg-slate-50 min-h-[70vh]">
+        <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-start">
           {/* Left: Direct Contact Info */}
           <div className="lg:col-span-5 space-y-5">
             <div>
-              <p className="text-xs font-bold uppercase tracking-[0.16em] text-[#F8DE22] mb-2">
+              <p className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-500 mb-2">
                 Contact &amp; Enrollment
               </p>
-              <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-white">
-                Book Your Free Clarity Session
+              <h1 className="text-3xl sm:text-4xl font-bold tracking-tight text-slate-950">
+                Book your free clarity session
               </h1>
-              <p className="text-sm text-zinc-400 mt-3 leading-relaxed">
+              <p className="text-sm sm:text-base text-slate-600 mt-3 leading-relaxed">
                 Fill out the short form and our team will connect with you on WhatsApp or call to start your free Discovery Week.
               </p>
             </div>
 
-            <div className="space-y-3 pt-2">
+            <div className="space-y-2.5 pt-2">
               <a
                 href={WHATSAPP_URL}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="flex items-center gap-3 rounded-2xl border border-[#25D366]/30 bg-[#25D366]/10 px-4 py-3.5 text-sm font-bold text-white hover:bg-[#25D366]/15 transition"
+                className="flex items-center gap-3 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-semibold text-emerald-900 hover:bg-emerald-100 transition"
               >
-                <MessageCircle className="h-5 w-5 text-[#25D366] shrink-0" />
+                <MessageCircle className="h-5 w-5 text-emerald-600 shrink-0" />
                 <span>WhatsApp: {CONTACT_PHONE_DISPLAY}</span>
               </a>
               <a
                 href={TEL_URL}
-                className="flex items-center gap-3 rounded-2xl border border-white/10 bg-[#0d0d14] px-4 py-3.5 text-sm font-bold text-white hover:border-white/25 transition"
+                className="flex items-center gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm font-semibold text-slate-900 hover:bg-slate-100 transition"
               >
-                <Phone className="h-5 w-5 text-[#F8DE22] shrink-0" />
+                <Phone className="h-5 w-5 text-slate-600 shrink-0" />
                 <span>Call Us: {CONTACT_PHONE}</span>
               </a>
             </div>
 
-            <div className="rounded-2xl border border-white/10 bg-[#0d0d14] p-4 text-xs text-zinc-400 leading-relaxed">
-              <p className="font-bold text-white mb-1">How onboarding works:</p>
+            <div className="rounded-xl border border-slate-200 bg-white p-4 text-xs sm:text-sm text-slate-600 leading-relaxed">
+              <p className="font-semibold text-slate-950 mb-1">
+                What happens next?
+              </p>
               <p>
-                After you submit, our Core Admin creates your student mobile login and sends your first Discovery Week session details on WhatsApp.
+                Our Core Admin reviews your form, creates your student mobile login, and shares your first Discovery Week session details on WhatsApp.
               </p>
             </div>
           </div>
 
           {/* Right: Registration Form */}
-          <div className="lg:col-span-7 glass-panel bg-[#0d0d14] rounded-3xl border border-white/10 p-6 sm:p-7">
+          <div className="lg:col-span-7 rounded-2xl border border-slate-200 bg-white p-6 sm:p-7 shadow-sm">
             {submitted ? (
               <div className="text-center py-8 space-y-4">
-                <CheckCircle2 className="h-12 w-12 text-[#25D366] mx-auto" />
-                <h2 className="text-xl font-extrabold text-white">
+                <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-emerald-50 border border-emerald-200">
+                  <CheckCircle2 className="h-6 w-6 text-emerald-600" />
+                </div>
+                <h2 className="text-xl font-bold text-slate-950">
                   Request Received!
                 </h2>
-                <p className="text-sm text-zinc-400 max-w-sm mx-auto">
+                <p className="text-sm text-slate-600 max-w-sm mx-auto leading-relaxed">
                   {savedToDb
                     ? "Your details are saved in OmegaX. You can also send them directly on WhatsApp for faster confirmation."
                     : "Tap below to send your details straight to our team on WhatsApp."}
                 </p>
-                <div className="flex flex-col sm:flex-row justify-center gap-3 pt-2">
+                <div className="flex flex-col sm:flex-row justify-center gap-2.5 pt-2">
                   <a
                     href={`${WHATSAPP_URL}?text=${whatsappText}`}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center justify-center gap-2 rounded-full bg-[#25D366] px-6 py-3 text-sm font-extrabold text-[#060608] hover:brightness-105 transition"
+                    className="inline-flex items-center justify-center gap-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 px-5 py-2.5 text-sm font-semibold text-white transition"
                   >
                     <MessageCircle className="h-4 w-4" />
                     Send on WhatsApp
@@ -167,7 +174,7 @@ export default function ContactPage() {
                   <button
                     type="button"
                     onClick={() => setSubmitted(false)}
-                    className="rounded-full border border-white/15 px-5 py-3 text-sm font-bold text-white hover:bg-white/5 cursor-pointer"
+                    className="rounded-lg border border-slate-300 bg-white px-5 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer"
                   >
                     Submit Another
                   </button>
@@ -177,8 +184,8 @@ export default function ContactPage() {
               <form onSubmit={handleSubmit} className="space-y-4">
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                   <div>
-                    <label className="block text-xs font-semibold text-zinc-400 mb-1.5">
-                      Student Name
+                    <label className="block text-xs font-medium text-slate-700 mb-1">
+                      Student Name *
                     </label>
                     <input
                       type="text"
@@ -186,12 +193,12 @@ export default function ContactPage() {
                       value={name}
                       onChange={(e) => setName(e.target.value)}
                       placeholder="Enter full name"
-                      className="w-full rounded-xl bg-black/50 border border-white/10 px-3.5 py-2.5 text-sm text-white placeholder:text-zinc-500 focus:outline-none focus:border-[#F8DE22]/60"
+                      className={inputClass}
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-semibold text-zinc-400 mb-1.5">
-                      Mobile Number
+                    <label className="block text-xs font-medium text-slate-700 mb-1">
+                      Mobile Number *
                     </label>
                     <input
                       type="tel"
@@ -200,17 +207,17 @@ export default function ContactPage() {
                       value={mobile}
                       onChange={(e) => setMobile(e.target.value)}
                       placeholder="10-digit number"
-                      className="w-full rounded-xl bg-black/50 border border-white/10 px-3.5 py-2.5 text-sm text-white placeholder:text-zinc-500 focus:outline-none focus:border-[#F8DE22]/60"
+                      className={inputClass}
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-semibold text-zinc-400 mb-1.5">
-                      Class
+                    <label className="block text-xs font-medium text-slate-700 mb-1">
+                      Class *
                     </label>
                     <select
                       value={classLevel}
                       onChange={(e) => setClassLevel(e.target.value)}
-                      className="w-full rounded-xl bg-black/50 border border-white/10 px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-[#F8DE22]/60"
+                      className={inputClass}
                     >
                       {CLASSES.map((c) => (
                         <option key={c} value={c}>
@@ -220,13 +227,13 @@ export default function ContactPage() {
                     </select>
                   </div>
                   <div>
-                    <label className="block text-xs font-semibold text-zinc-400 mb-1.5">
-                      Board
+                    <label className="block text-xs font-medium text-slate-700 mb-1">
+                      Board *
                     </label>
                     <select
                       value={board}
                       onChange={(e) => setBoard(e.target.value)}
-                      className="w-full rounded-xl bg-black/50 border border-white/10 px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-[#F8DE22]/60"
+                      className={inputClass}
                     >
                       {BOARDS.map((b) => (
                         <option key={b} value={b}>
@@ -236,13 +243,13 @@ export default function ContactPage() {
                     </select>
                   </div>
                   <div>
-                    <label className="block text-xs font-semibold text-zinc-400 mb-1.5">
-                      Goal Track
+                    <label className="block text-xs font-medium text-slate-700 mb-1">
+                      Goal Track *
                     </label>
                     <select
                       value={careerTrack}
                       onChange={(e) => setCareerTrack(e.target.value as CareerTrack)}
-                      className="w-full rounded-xl bg-black/50 border border-white/10 px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-[#F8DE22]/60"
+                      className={inputClass}
                     >
                       {CAREER_TRACKS.map((tr) => (
                         <option key={tr.id} value={tr.id}>
@@ -252,13 +259,13 @@ export default function ContactPage() {
                     </select>
                   </div>
                   <div>
-                    <label className="block text-xs font-semibold text-zinc-400 mb-1.5">
+                    <label className="block text-xs font-medium text-slate-700 mb-1">
                       Interested Plan
                     </label>
                     <select
                       value={selectedPlan}
                       onChange={(e) => setSelectedPlan(e.target.value)}
-                      className="w-full rounded-xl bg-black/50 border border-white/10 px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-[#F8DE22]/60"
+                      className={inputClass}
                     >
                       <option value="Discovery Week (Free)">Discovery Week (Free)</option>
                       <option value="1-Month Starter (₹599 / month)">1-Month Starter (₹599)</option>
@@ -268,8 +275,8 @@ export default function ContactPage() {
                     </select>
                   </div>
                   <div className="sm:col-span-2">
-                    <label className="block text-xs font-semibold text-zinc-400 mb-1.5">
-                      Father&apos;s Name
+                    <label className="block text-xs font-medium text-slate-700 mb-1">
+                      Father&apos;s Name *
                     </label>
                     <input
                       type="text"
@@ -277,12 +284,12 @@ export default function ContactPage() {
                       value={fatherName}
                       onChange={(e) => setFatherName(e.target.value)}
                       placeholder="Enter father's name"
-                      className="w-full rounded-xl bg-black/50 border border-white/10 px-3.5 py-2.5 text-sm text-white placeholder:text-zinc-500 focus:outline-none focus:border-[#F8DE22]/60"
+                      className={inputClass}
                     />
                   </div>
                   <div className="sm:col-span-2">
-                    <label className="block text-xs font-semibold text-zinc-400 mb-1.5">
-                      Address / City
+                    <label className="block text-xs font-medium text-slate-700 mb-1">
+                      City / Address *
                     </label>
                     <input
                       type="text"
@@ -290,30 +297,34 @@ export default function ContactPage() {
                       value={address}
                       onChange={(e) => setAddress(e.target.value)}
                       placeholder="Village / Town, District, State"
-                      className="w-full rounded-xl bg-black/50 border border-white/10 px-3.5 py-2.5 text-sm text-white placeholder:text-zinc-500 focus:outline-none focus:border-[#F8DE22]/60"
+                      className={inputClass}
                     />
                   </div>
                 </div>
 
                 {(classLevel === "10" || classLevel === "12") &&
                   careerTrack !== "board_excellence" && (
-                    <label className="flex items-center gap-2 text-xs text-zinc-300 cursor-pointer">
+                    <label className="flex items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-medium text-slate-700 cursor-pointer">
                       <input
                         type="checkbox"
                         checked={boardFocus}
                         onChange={(e) => setBoardFocus(e.target.checked)}
-                        className="accent-[#F8DE22]"
+                        className="accent-slate-900"
                       />
                       Also prioritize Class {classLevel} {board} Board exam preparation
                     </label>
                   )}
 
-                {error && <p className="text-xs text-rose-400">{error}</p>}
+                {error && (
+                  <p className="rounded-lg bg-rose-50 border border-rose-200 px-3 py-2 text-xs font-medium text-rose-700">
+                    {error}
+                  </p>
+                )}
 
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="w-full rounded-full bg-[linear-gradient(135deg,#F45B26_0%,#D12052_100%)] hover:brightness-110 py-3.5 text-sm font-extrabold text-white transition cursor-pointer disabled:opacity-60"
+                  className="w-full rounded-lg bg-slate-950 hover:bg-slate-800 py-3 text-sm font-semibold text-white transition cursor-pointer disabled:opacity-60"
                 >
                   {submitting ? "Submitting..." : "Book Free Career Clarity Session"}
                 </button>

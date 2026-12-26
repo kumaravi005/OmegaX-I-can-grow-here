@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { ChevronDown } from "lucide-react";
+import { Check, ChevronDown, ShieldCheck } from "lucide-react";
 import { PublicPageShell } from "@/frontend/components/PublicPageShell";
 import { ClaritySessionModal } from "@/frontend/components/ClaritySessionModal";
 import {
@@ -23,15 +23,15 @@ export default function PricingPage() {
   return (
     <PublicPageShell>
       {/* Pricing Header & 4-Tier Cards */}
-      <section className="py-8 sm:py-10">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 md:px-8 text-center">
-          <p className="text-xs font-bold uppercase tracking-[0.16em] text-[#F8DE22] mb-2">
-            Transparent Pricing
+      <section className="py-10 sm:py-14 bg-white">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
+          <p className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-500 mb-2">
+            Simple Pricing
           </p>
-          <h1 className="text-3xl sm:text-4xl md:text-5xl font-extrabold tracking-tight text-white">
-            Invest in Your Future
+          <h1 className="text-3xl sm:text-4xl lg:text-5xl font-bold tracking-tight text-slate-950">
+            Plans built for Indian families
           </h1>
-          <p className="text-sm sm:text-base text-zinc-400 mt-3 mb-8 max-w-2xl mx-auto">
+          <p className="text-sm sm:text-base text-slate-600 mt-3 mb-10 max-w-2xl mx-auto">
             Start free with Discovery Week. Upgrade anytime within 14 days by paying only the difference.
           </p>
 
@@ -39,67 +39,49 @@ export default function PricingPage() {
             {PRICING_PLANS.map((plan) => (
               <div
                 key={plan.name}
-                className={`glass-panel p-5 sm:p-6 rounded-3xl relative overflow-hidden flex flex-col justify-between text-left transition-all duration-300 ${
+                className={`rounded-2xl p-6 flex flex-col justify-between text-left transition ${
                   plan.featured
-                    ? "border-[#03AED2]/50 shadow-[0_0_38px_-16px_rgba(3,174,210,0.4)]"
-                    : plan.badge === "BEST VALUE"
-                    ? "border-[#F8DE22]/40 shadow-[0_0_38px_-18px_rgba(248,222,34,0.3)]"
-                    : "border-white/10 hover:border-white/25"
+                    ? "bg-white border-2 border-slate-950 shadow-lg"
+                    : "bg-white border border-slate-200 hover:border-slate-300"
                 }`}
               >
-                {(plan.featured || plan.badge === "BEST VALUE") && (
-                  <div
-                    className="absolute top-0 left-0 w-full h-[3px]"
-                    style={{
-                      background: plan.featured
-                        ? "linear-gradient(90deg,#03AED2 0%,#F45B26 100%)"
-                        : "linear-gradient(90deg,#F8DE22 0%,#F45B26 50%,#D12052 100%)",
-                    }}
-                  />
-                )}
-
                 <div>
-                  <div className="flex items-start justify-between gap-2 mb-3 min-h-[26px]">
-                    <h2 className="text-lg font-extrabold text-white leading-tight">
+                  <div className="flex items-start justify-between gap-2 mb-3 min-h-[24px]">
+                    <h2 className="text-lg font-bold text-slate-950 leading-tight">
                       {plan.name}
                     </h2>
                     {plan.badge && (
                       <span
-                        className="shrink-0 px-2 py-0.5 rounded-full text-[9px] font-black tracking-wide text-zinc-950"
-                        style={{ backgroundColor: plan.accent }}
+                        className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold tracking-wide ${
+                          plan.featured
+                            ? "bg-slate-950 text-white"
+                            : "bg-[#FEF9C3] border border-[#FACC15] text-slate-900"
+                        }`}
                       >
                         {plan.badge}
                       </span>
                     )}
                   </div>
 
-                  <div className="flex items-baseline gap-1 mb-1">
-                    <span className="text-3xl sm:text-[2.1rem] font-black text-white">
+                  <div className="flex items-baseline gap-1">
+                    <span className="text-3xl sm:text-[2.1rem] font-bold tracking-tight text-slate-950 tabular-nums">
                       {plan.price}
                     </span>
-                    <span className="text-xs sm:text-sm text-zinc-400 font-medium">
+                    <span className="text-xs sm:text-sm text-slate-500 font-medium">
                       {plan.period}
                     </span>
                   </div>
-                  <p className="text-xs font-semibold" style={{ color: plan.accent }}>
+                  <p className="text-xs font-semibold text-emerald-700 mt-1">
                     {plan.sublabel}
                   </p>
-                  <p className="text-[11px] text-zinc-500 mt-1 mb-5 min-h-[16px]">
+                  <p className="text-[11px] text-slate-500 mt-1 mb-5 min-h-[16px]">
                     {plan.extraNote ?? ""}
                   </p>
 
-                  <ul className="space-y-2.5 mb-6 text-[13px] text-zinc-200">
+                  <ul className="space-y-2.5 mb-6 pt-4 border-t border-slate-100 text-[13px] text-slate-700">
                     {plan.features.map((feature) => (
                       <li key={feature} className="flex items-start gap-2">
-                        <span
-                          className="w-4 h-4 rounded-full flex items-center justify-center shrink-0 text-[10px] font-black mt-0.5"
-                          style={{
-                            backgroundColor: `${plan.accent}1f`,
-                            color: plan.accent,
-                          }}
-                        >
-                          ✓
-                        </span>
+                        <Check className="h-4 w-4 text-emerald-600 shrink-0 mt-0.5" />
                         <span className="leading-snug">{feature}</span>
                       </li>
                     ))}
@@ -109,12 +91,10 @@ export default function PricingPage() {
                 <button
                   type="button"
                   onClick={() => openModal(`${plan.name} (${plan.price} ${plan.period})`)}
-                  className={`block w-full text-center py-3 rounded-2xl text-xs sm:text-sm font-extrabold transition-all duration-200 hover:scale-[1.02] active:scale-[0.98] cursor-pointer ${
+                  className={`block w-full text-center py-2.5 rounded-lg text-sm font-semibold transition cursor-pointer ${
                     plan.featured
-                      ? "bg-[linear-gradient(135deg,#F45B26_0%,#D12052_100%)] hover:brightness-110 text-white shadow-[0_10px_24px_-6px_rgba(244,91,38,0.45)]"
-                      : plan.badge === "BEST VALUE"
-                      ? "bg-[#F8DE22] hover:brightness-105 text-[#060608]"
-                      : "bg-white/5 hover:bg-white/10 text-white border border-white/15"
+                      ? "bg-slate-950 text-white hover:bg-slate-800"
+                      : "bg-slate-100 text-slate-900 hover:bg-slate-200"
                   }`}
                 >
                   Join Discovery Week
@@ -123,37 +103,47 @@ export default function PricingPage() {
             ))}
           </div>
 
-          <p className="text-[11px] sm:text-xs text-zinc-500 mt-5 max-w-3xl mx-auto">
-            14-day upgrade credit (pay only the difference) • 7-day satisfaction switch/refund • 10% sibling discount • *Primary Mentor owns 2 monthly 1-on-1 calls; extra private 1-on-1 subject coaching: +₹199/mo.
-          </p>
+          <div className="mt-7 flex flex-wrap items-center justify-center gap-x-6 gap-y-2 text-xs font-medium text-slate-600">
+            <span className="inline-flex items-center gap-1.5">
+              <ShieldCheck className="h-4 w-4 text-emerald-600" />
+              7-day satisfaction switch / refund
+            </span>
+            <span>14-day upgrade credit</span>
+            <span>10% sibling discount</span>
+            <span>*Extra private 1-on-1 subject: +₹199/mo</span>
+          </div>
         </div>
       </section>
 
       {/* Full Comparison Table */}
-      <section className="py-8 sm:py-10 bg-[#09090c] border-y border-white/5">
-        <div className="max-w-5xl mx-auto px-4 sm:px-6 md:px-8">
-          <h2 className="text-xl sm:text-2xl font-extrabold text-white text-center mb-6">
-            Full Plan Comparison &amp; Pause Rules
+      <section className="py-10 sm:py-14 bg-slate-50 border-y border-slate-200/80">
+        <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
+          <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-950 text-center mb-6">
+            Full plan comparison &amp; pause rules
           </h2>
-          <div className="rounded-2xl border border-white/10 bg-[#0d0d14] overflow-x-auto text-left">
+          <div className="rounded-2xl border border-slate-200 bg-white overflow-x-auto text-left shadow-xs">
             <table className="w-full min-w-[640px] text-xs sm:text-[13px]">
-              <thead className="border-b border-white/10 text-zinc-400 uppercase text-[10px] tracking-wider">
+              <thead className="bg-slate-50 border-b border-slate-200 text-slate-500 uppercase text-[10px] tracking-wider">
                 <tr>
-                  <th className="py-3 pl-4 pr-3 font-bold">Feature</th>
-                  <th className="py-3 px-3 font-bold">1 Month</th>
-                  <th className="py-3 px-3 font-bold text-[#03AED2]">3 Months</th>
-                  <th className="py-3 px-3 font-bold text-[#F45B26]">6 Months</th>
-                  <th className="py-3 pl-3 pr-4 font-bold text-[#F8DE22]">1 Year</th>
+                  <th className="py-3 pl-5 pr-3 font-semibold">Feature</th>
+                  <th className="py-3 px-3 font-semibold">1 Month</th>
+                  <th className="py-3 px-3 font-semibold text-slate-950">3 Months</th>
+                  <th className="py-3 px-3 font-semibold">6 Months</th>
+                  <th className="py-3 pl-3 pr-5 font-semibold text-slate-950">1 Year</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-white/5 text-zinc-300">
+              <tbody className="divide-y divide-slate-100 text-slate-700">
                 {PLAN_COMPARISON_ROWS.map((row) => (
                   <tr key={row[0]}>
-                    <td className="py-2.5 pl-4 pr-3 font-semibold text-white">{row[0]}</td>
-                    <td className="py-2.5 px-3">{row[1]}</td>
-                    <td className="py-2.5 px-3">{row[2]}</td>
-                    <td className="py-2.5 px-3">{row[3]}</td>
-                    <td className="py-2.5 pl-3 pr-4 font-semibold text-[#F8DE22]">{row[4]}</td>
+                    <td className="py-3 pl-5 pr-3 font-semibold text-slate-950">
+                      {row[0]}
+                    </td>
+                    <td className="py-3 px-3">{row[1]}</td>
+                    <td className="py-3 px-3 font-medium text-slate-900">{row[2]}</td>
+                    <td className="py-3 px-3">{row[3]}</td>
+                    <td className="py-3 pl-3 pr-5 font-semibold text-emerald-700">
+                      {row[4]}
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -163,12 +153,12 @@ export default function PricingPage() {
       </section>
 
       {/* FAQ Section */}
-      <section id="faq" className="scroll-mt-20 py-8 sm:py-12">
-        <div className="max-w-3xl mx-auto px-4 sm:px-6 md:px-8">
-          <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-white text-center mb-6">
-            Frequently Asked Questions
+      <section id="faq" className="scroll-mt-20 py-10 sm:py-14 bg-white">
+        <div className="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8">
+          <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-950 text-center mb-6">
+            Frequently asked questions
           </h2>
-          <div className="divide-y divide-white/10 border-y border-white/10">
+          <div className="rounded-2xl border border-slate-200 bg-white divide-y divide-slate-200">
             {FAQ_ITEMS.map((item, idx) => {
               const isOpen = openFaqIndex === idx;
               return (
@@ -177,19 +167,19 @@ export default function PricingPage() {
                     type="button"
                     onClick={() => setOpenFaqIndex(isOpen ? null : idx)}
                     aria-expanded={isOpen}
-                    className="w-full py-4 flex items-center justify-between gap-4 text-left cursor-pointer group"
+                    className="w-full px-5 py-4 flex items-center justify-between gap-4 text-left cursor-pointer"
                   >
-                    <span className="text-sm sm:text-base font-bold text-white group-hover:text-[#F8DE22] transition-colors">
+                    <span className="text-sm sm:text-[15px] font-semibold text-slate-900">
                       {item.q}
                     </span>
                     <ChevronDown
-                      className={`h-4 w-4 text-zinc-400 shrink-0 transition-transform duration-200 ${
-                        isOpen ? "rotate-180 text-[#F8DE22]" : ""
+                      className={`h-4 w-4 text-slate-400 shrink-0 transition-transform duration-200 ${
+                        isOpen ? "rotate-180 text-slate-900" : ""
                       }`}
                     />
                   </button>
                   {isOpen && (
-                    <p className="pb-4 text-xs sm:text-sm text-zinc-400 leading-relaxed pr-6">
+                    <p className="px-5 pb-4 text-sm text-slate-600 leading-relaxed">
                       {item.a}
                     </p>
                   )}
