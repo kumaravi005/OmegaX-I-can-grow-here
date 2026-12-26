@@ -108,8 +108,11 @@ const PREVIEW_SUBSCRIPTIONS: AdminSubscriptionItem[] = [
 
 const PLAN_PRESETS = [
   { label: "1-Month Starter (₹599)", name: "1-Month Starter", amount: 599, days: 30 },
-  { label: "3-Month Growth Pass (₹1499)", name: "3-Month Growth Pass", amount: 1499, days: 90 },
-  { label: "6-Month Transformation (₹2499)", name: "6-Month Transformation", amount: 2499, days: 180 },
+  { label: "3-Month Growth Pass (₹1,499)", name: "3-Month Growth Pass", amount: 1499, days: 90 },
+  { label: "6-Month Transformation (₹2,499)", name: "6-Month Transformation", amount: 2499, days: 180 },
+  { label: "1-Year Mastery Pass (₹4,499)", name: "1-Year Mastery Pass", amount: 4499, days: 365 },
+  { label: "1-Year Split — Part 1 (₹2,350 / 60d)", name: "1-Year Mastery (Split 1/2)", amount: 2350, days: 60 },
+  { label: "1-Year Split — Part 2 (₹2,349 / 305d)", name: "1-Year Mastery (Split 2/2)", amount: 2349, days: 305 },
 ];
 
 const PREVIEW_LEADS: AdminLeadItem[] = [
